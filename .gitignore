@@ -1,0 +1,91 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.python-version
+.venv/
+venv/
+env/
+ENV/
+pip-wheel-metadata/
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Backend runtime data
+*.db
+*.sqlite
+*.sqlite3
+/backend/logs/
+/backend/.stitch-preprocessed/
+/backend/*orders*.csv
+/backend/*orders*.xlsx
+/backend/*invalid*.xlsx
+
+# Node / Vite frontend
+node_modules/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/dist-ssr/
+/frontend/.vite/
+/frontend/.eslintcache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Frontend generated import/export samples
+/frontend/*orders*.csv
+/frontend/*orders*.xlsx
+/frontend/*invalid*.xlsx
+
+# Logs
+logs/
+*.log
+
+# Local tool and agent state
+.codex/
+.playwright-mcp/
+.stitch-cache/
+.trae/
+
+# Temporary files
+/tmp*/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+Thumbs.db
+.DS_Store
+
+# Local screenshots and generated QA artifacts
+/*-check*.png
+/*-qa*.png
+/order-flowchart.png
+/tmp_order_stats_screen.html
+
+# IDE / editor
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

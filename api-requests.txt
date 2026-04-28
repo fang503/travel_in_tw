@@ -1,0 +1,5 @@
+[POST] http://localhost:8000/api/auth/login => [200] OK
+[GET] http://localhost:8000/api/auth/me => [200] OK
+[GET] http://localhost:8000/api/dashboard => [200] OK
+[GET] http://localhost:8000/api/platform-accounts => [200] OK
+[GET] http://localhost:8000/api/orders?limit=500 => [200] OK

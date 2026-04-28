@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html class="light notranslate" lang="en" translate="no">
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <meta content="notranslate" name="google" />
+  <title>Executive Wayfarer | Fulfillment Center</title>
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem("wayfarer-language");
+        var lang = stored === "zh-Hant" ? "zh-Hant" : stored === "zh-Hans" || stored === "zh" ? "zh-Hans" : "en";
+        document.documentElement.lang = lang;
+      } catch (error) {
+        document.documentElement.lang = "en";
+      }
+      document.documentElement.setAttribute("data-stitch-ready", "false");
+    })();
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <link href="/stitch/stitch-base.css" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-tint": "#255dad",
+            "surface-container-low": "#f3f4f5",
+            "on-primary-fixed-variant": "#00458f",
+            "inverse-surface": "#2e3132",
+            "on-surface": "#191c1d",
+            "surface-container": "#edeeef",
+            "on-primary-container": "#9bbdff",
+            "surface-bright": "#f8f9fa",
+            "inverse-on-surface": "#f0f1f2",
+            "secondary-fixed": "#cbe7f5",
+            "secondary": "#48626e",
+            "surface-container-high": "#e7e8e9",
+            "tertiary-container": "#833301",
+            "error": "#ba1a1a",
+            "on-tertiary": "#ffffff",
+            "on-error-container": "#93000a",
+            "primary-container": "#004a99",
+            "primary-fixed": "#d7e2ff",
+            "tertiary": "#5f2200",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed-dim": "#afcbd8",
+            "outline-variant": "#c2c6d3",
+            "tertiary-fixed-dim": "#ffb694",
+            "on-tertiary-fixed-variant": "#7b2f00",
+            "surface-dim": "#d9dadb",
+            "primary": "#00346f",
+            "surface-container-highest": "#e1e3e4",
+            "inverse-primary": "#abc7ff",
+            "on-secondary-fixed-variant": "#304a55",
+            "on-secondary-fixed": "#021f29",
+            "background": "#f8f9fa",
+            "on-tertiary-fixed": "#351000",
+            "tertiary-fixed": "#ffdbcc",
+            "surface": "#f8f9fa",
+            "outline": "#737783",
+            "on-primary-fixed": "#001b3f",
+            "error-container": "#ffdad6",
+            "on-secondary-container": "#4e6874",
+            "surface-variant": "#e1e3e4",
+            "on-primary": "#ffffff",
+            "on-surface-variant": "#424751",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#abc7ff",
+            "secondary-container": "#cbe7f5",
+            "on-tertiary-container": "#ffa77e",
+            "on-background": "#191c1d"
+          },
+          borderRadius: {
+            DEFAULT: "0.125rem",
+            lg: "0.25rem",
+            xl: "0.5rem",
+            full: "0.75rem"
+          },
+          fontFamily: {
+            headline: ["Manrope", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"],
+            body: ["Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"],
+            label: ["Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-background font-body text-on-surface antialiased notranslate" translate="no">
+  <aside class="stitch-shell-sidenav fixed left-0 top-0 z-50 flex h-screen w-64 flex-col bg-slate-50/70 px-4 py-8 font-manrope backdrop-blur-xl">
+    <div class="stitch-shell-brand">
+      <h1 class="stitch-shell-brand-title text-slate-900">Wayfarer</h1>
+      <p class="stitch-shell-brand-subtitle">Executive Travel</p>
+    </div>
+    <nav class="stitch-shell-nav-list flex-1">
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/dashboard.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">dashboard</span>
+        <span class="stitch-shell-nav-label">Dashboard</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/import-export.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">swap_horiz</span>
+        <span class="stitch-shell-nav-label">Order Import</span>
+      </a>
+      <a aria-current="page" class="stitch-shell-nav-link" href="/stitch/fulfillment-center.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">inventory_2</span>
+        <span class="stitch-shell-nav-label">Fulfillment Center</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/order-stats.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">bar_chart</span>
+        <span class="stitch-shell-nav-label">Order Stats</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/email-management.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">mail</span>
+        <span class="stitch-shell-nav-label">Email Management</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/settings.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">settings</span>
+        <span class="stitch-shell-nav-label">Settings</span>
+      </a>
+    </nav>
+  </aside>
+
+  <header class="fixed top-0 z-40 ml-64 flex h-16 w-[calc(100%-16rem)] items-center justify-between bg-white/70 px-8 font-manrope backdrop-blur-xl">
+    <div class="flex items-center gap-4 flex-1">
+      <div class="relative w-96">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">search</span>
+        <input class="w-full rounded-lg bg-surface-container-highest py-2 pl-10 pr-4 text-sm focus:ring-2 focus:ring-primary/20" type="text" placeholder="Search fulfillment tasks..." />
+      </div>
+    </div>
+    <div class="flex items-center gap-6">
+      <span class="font-headline text-lg font-bold text-[#004A99]">Executive Wayfarer</span>
+    </div>
+  </header>
+
+  <main class="ml-64 min-h-screen px-8 pb-12 pt-24">
+    <section class="mb-8 flex items-end justify-between gap-6">
+      <div class="max-w-4xl">
+        <h2 class="mb-2 text-4xl font-extrabold tracking-tight text-primary" data-fulfillment-title>Fulfillment Center</h2>
+        <p class="text-sm text-slate-500" data-fulfillment-subtitle>Track visa and fast-track orders, verify traveler information, and review execution status.</p>
+      </div>
+      <button class="flex items-center gap-2 rounded-md bg-gradient-to-r from-primary to-primary-container px-6 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20" data-fulfillment-refresh>
+        <span class="material-symbols-outlined text-sm">refresh</span>
+        <span data-fulfillment-refresh-label>Refresh</span>
+      </button>
+    </section>
+
+    <section class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <article class="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500" data-fulfillment-kpi-label="all">Open Fulfillment Orders</p>
+        <h3 class="mt-3 text-4xl font-headline font-extrabold text-primary" data-fulfillment-kpi-value="all">0</h3>
+        <p class="mt-2 text-xs text-slate-500" data-fulfillment-kpi-note="all">Orders that already need execution follow-up.</p>
+      </article>
+      <article class="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500" data-fulfillment-kpi-label="fastTrack">Fast Track</p>
+        <h3 class="mt-3 text-4xl font-headline font-extrabold text-primary" data-fulfillment-kpi-value="fastTrack">0</h3>
+        <p class="mt-2 text-xs text-slate-500" data-fulfillment-kpi-note="fastTrack">Airport assistance and clearance tasks.</p>
+      </article>
+      <article class="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500" data-fulfillment-kpi-label="visa">Visa</p>
+        <h3 class="mt-3 text-4xl font-headline font-extrabold text-primary" data-fulfillment-kpi-value="visa">0</h3>
+        <p class="mt-2 text-xs text-slate-500" data-fulfillment-kpi-note="visa">Visa issuance and document return workflow.</p>
+      </article>
+      <article class="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500" data-fulfillment-kpi-label="pending">Pending Action</p>
+        <h3 class="mt-3 text-4xl font-headline font-extrabold text-primary" data-fulfillment-kpi-value="pending">0</h3>
+        <p class="mt-2 text-xs text-slate-500" data-fulfillment-kpi-note="pending">Rows still waiting for send-out or confirmation.</p>
+      </article>
+    </section>
+
+    <section class="mb-8 rounded-xl bg-surface-container-low p-4" data-fulfillment-filters>
+      <div class="flex flex-wrap items-center gap-3" data-fulfillment-filter-row>
+        <div class="stitch-ui-filter-shell" data-fulfillment-filter-group="keyword">
+          <span class="material-symbols-outlined text-slate-500 text-lg" aria-hidden="true">search</span>
+          <label class="text-sm font-medium text-slate-700" for="fulfillment-keyword-filter" data-fulfillment-filter-label="keyword">Keyword</label>
+          <input id="fulfillment-keyword-filter" type="text" class="stitch-ui-field stitch-ui-field-inline bg-transparent border-none py-0 px-1 text-sm font-medium text-on-surface focus:ring-0" placeholder="Order ID / traveler / flight" data-fulfillment-search-input />
+        </div>
+        <div class="stitch-ui-filter-shell stitch-ui-fulfillment-date-shell" data-fulfillment-filter-group="flight-date">
+          <span class="material-symbols-outlined text-slate-500 text-lg" aria-hidden="true">calendar_today</span>
+          <label class="text-sm font-medium text-slate-700" for="fulfillment-flight-date-from" data-fulfillment-filter-label="flightDate">Flight Date</label>
+          <input id="fulfillment-flight-date-from" type="date" class="stitch-ui-field stitch-ui-field-inline bg-transparent border-none py-0 px-1 text-sm font-medium text-on-surface focus:ring-0" data-fulfillment-flight-date-input />
+          <span class="text-slate-400 text-sm" data-fulfillment-date-separator>-</span>
+          <input id="fulfillment-flight-date-to" type="date" class="stitch-ui-field stitch-ui-field-inline bg-transparent border-none py-0 px-1 text-sm font-medium text-on-surface focus:ring-0" data-fulfillment-flight-date-input />
+        </div>
+        <div class="stitch-ui-filter-shell" data-fulfillment-filter-group="platform">
+          <span class="material-symbols-outlined text-slate-500 text-lg" aria-hidden="true">filter_list</span>
+          <label class="text-sm font-medium text-slate-700" for="fulfillment-platform-filter" data-fulfillment-filter-label="platform">Platform</label>
+          <select id="fulfillment-platform-filter" class="stitch-ui-field stitch-ui-field-inline bg-transparent border-none py-0 px-1 text-sm font-medium text-on-surface focus:ring-0">
+            <option value="">All Platforms</option>
+          </select>
+        </div>
+        <div class="stitch-ui-filter-shell" data-fulfillment-filter-group="type">
+          <span class="material-symbols-outlined text-slate-500 text-lg" aria-hidden="true">category</span>
+          <label class="text-sm font-medium text-slate-700" for="fulfillment-type-filter" data-fulfillment-filter-label="type">Service Type</label>
+          <select id="fulfillment-type-filter" class="stitch-ui-field stitch-ui-field-inline bg-transparent border-none py-0 px-1 text-sm font-medium text-on-surface focus:ring-0">
+            <option value="">All Services</option>
+            <option value="fast_track">Fast Track</option>
+            <option value="visa">Visa</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="stitch-ui-filter-shell" data-fulfillment-filter-group="status">
+          <span class="material-symbols-outlined text-slate-500 text-lg" aria-hidden="true">tune</span>
+          <label class="text-sm font-medium text-slate-700" for="fulfillment-status-filter" data-fulfillment-filter-label="status">Fulfillment Status</label>
+          <select id="fulfillment-status-filter" class="stitch-ui-field stitch-ui-field-inline bg-transparent border-none py-0 px-1 text-sm font-medium text-on-surface focus:ring-0">
+            <option value="">All Statuses</option>
+          </select>
+        </div>
+        <div class="flex items-center" data-fulfillment-filter-actions>
+          <button id="fulfillment-reset" type="button" class="rounded-md border border-outline-variant/20 bg-surface-container-lowest px-5 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high" data-fulfillment-reset>
+            Reset
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="mb-8 rounded-xl border border-outline-variant/10 bg-surface-container-lowest p-6 shadow-sm">
+      <div class="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400" data-fulfillment-mode-caption>Service Board</p>
+          <h3 class="mt-2 text-2xl font-headline font-bold text-primary" data-fulfillment-mode-title>Fulfillment Service Views</h3>
+          <p class="mt-2 text-sm text-slate-500" data-fulfillment-mode-subtitle>Switch between airport assistance and visa workflows. The table fields follow the selected mode.</p>
+        </div>
+        <div class="flex flex-wrap gap-3" data-fulfillment-mode-tabs>
+          <button type="button" class="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white shadow-sm" data-fulfillment-mode="all">All</button>
+          <button type="button" class="rounded-full border border-outline-variant/20 bg-surface-container-low px-5 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high" data-fulfillment-mode="fast_track">Fast Track</button>
+          <button type="button" class="rounded-full border border-outline-variant/20 bg-surface-container-low px-5 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high" data-fulfillment-mode="visa">Visa</button>
+        </div>
+      </div>
+      <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <article class="rounded-xl bg-surface-container-low p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400" data-fulfillment-focus-label="primary">Primary Focus</p>
+          <p class="mt-3 text-lg font-semibold text-on-surface" data-fulfillment-focus-value="primary">Order execution handoff</p>
+        </article>
+        <article class="rounded-xl bg-surface-container-low p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400" data-fulfillment-focus-label="fields">Key Fields</p>
+          <p class="mt-3 text-sm leading-6 text-on-surface" data-fulfillment-focus-value="fields">Order ID, service type, contact, status</p>
+        </article>
+        <article class="rounded-xl bg-surface-container-low p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400" data-fulfillment-focus-label="ops">Operations</p>
+          <p class="mt-3 text-sm leading-6 text-on-surface" data-fulfillment-focus-value="ops">Use the same dataset, but switch review fields by service type.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-outline-variant/10 bg-surface-container-lowest p-8 shadow-sm">
+      <div class="mb-8 flex items-start justify-between gap-4">
+        <div>
+          <h4 class="text-xl font-headline font-bold text-primary" data-fulfillment-table-title>Fulfillment Queue</h4>
+          <p class="mt-1 text-xs text-slate-500" data-fulfillment-table-subtitle>Orders with traveler, flight, visa, or execution fields already structured in the system.</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[1100px] text-left">
+          <thead class="border-b border-outline-variant/15 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <tr>
+              <th class="px-4 pb-4" data-fulfillment-heading="order">Order</th>
+              <th class="px-4 pb-4" data-fulfillment-heading="service">Service</th>
+              <th class="px-4 pb-4" data-fulfillment-heading="schedule">Flight / Date</th>
+              <th class="px-4 pb-4" data-fulfillment-heading="time">Departure / Arrival</th>
+              <th class="px-4 pb-4" data-fulfillment-heading="route">Route</th>
+              <th class="px-4 pb-4" data-fulfillment-heading="traveler">Traveler / Contact</th>
+              <th class="px-4 pb-4" data-fulfillment-heading="status">Status</th>
+              <th class="px-4 pb-4 text-right" data-fulfillment-heading="action">Action</th>
+            </tr>
+          </thead>
+          <tbody class="text-sm" data-fulfillment-body></tbody>
+        </table>
+      </div>
+      <div class="mt-8 flex items-center justify-between gap-4 border-t border-outline-variant/10 pt-6" data-fulfillment-pagination></div>
+    </section>
+  </main>
+
+  <script src="/stitch/app.js"></script>
+</body>
+</html>

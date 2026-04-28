@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html class="light notranslate" lang="en" translate="no">
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <meta content="notranslate" name="google" />
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem("wayfarer-language");
+        var lang = stored === "zh-Hant" ? "zh-Hant" : stored === "zh-Hans" || stored === "zh" ? "zh-Hans" : "en";
+        document.documentElement.lang = lang;
+      } catch (error) {
+        document.documentElement.lang = "en";
+      }
+      document.documentElement.setAttribute("data-stitch-ready", "false");
+    })();
+  </script>
+  <title>Executive Wayfarer | Order Stats</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <link href="/stitch/stitch-base.css" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-tint": "#255dad",
+            "surface-container-low": "#f3f4f5",
+            "on-primary-fixed-variant": "#00458f",
+            "inverse-surface": "#2e3132",
+            "on-surface": "#191c1d",
+            "surface-container": "#edeeef",
+            "on-primary-container": "#9bbdff",
+            "surface-bright": "#f8f9fa",
+            "inverse-on-surface": "#f0f1f2",
+            "secondary-fixed": "#cbe7f5",
+            "secondary": "#48626e",
+            "surface-container-high": "#e7e8e9",
+            "tertiary-container": "#833301",
+            "error": "#ba1a1a",
+            "on-tertiary": "#ffffff",
+            "on-error-container": "#93000a",
+            "primary-container": "#004a99",
+            "primary-fixed": "#d7e2ff",
+            "tertiary": "#5f2200",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed-dim": "#afcbd8",
+            "outline-variant": "#c2c6d3",
+            "tertiary-fixed-dim": "#ffb694",
+            "on-tertiary-fixed-variant": "#7b2f00",
+            "surface-dim": "#d9dadb",
+            "primary": "#00346f",
+            "surface-container-highest": "#e1e3e4",
+            "inverse-primary": "#abc7ff",
+            "on-secondary-fixed-variant": "#304a55",
+            "on-secondary-fixed": "#021f29",
+            "background": "#f8f9fa",
+            "on-tertiary-fixed": "#351000",
+            "tertiary-fixed": "#ffdbcc",
+            "surface": "#f8f9fa",
+            "outline": "#737783",
+            "on-primary-fixed": "#001b3f",
+            "error-container": "#ffdad6",
+            "on-secondary-container": "#4e6874",
+            "surface-variant": "#e1e3e4",
+            "on-primary": "#ffffff",
+            "on-surface-variant": "#424751",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#abc7ff",
+            "secondary-container": "#cbe7f5",
+            "on-tertiary-container": "#ffa77e",
+            "on-background": "#191c1d"
+          },
+          borderRadius: {
+            DEFAULT: "0.125rem",
+            lg: "0.25rem",
+            xl: "0.5rem",
+            full: "0.75rem"
+          },
+          fontFamily: {
+            headline: ["Manrope", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"],
+            body: ["Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"],
+            label: ["Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-background font-body text-on-surface antialiased notranslate" translate="no">
+  <aside class="stitch-shell-sidenav fixed left-0 top-0 z-50 flex h-screen w-64 flex-col bg-slate-50/70 px-4 py-8 font-manrope backdrop-blur-xl">
+    <div class="stitch-shell-brand">
+      <h1 class="stitch-shell-brand-title text-slate-900">Wayfarer</h1>
+      <p class="stitch-shell-brand-subtitle">Executive Travel</p>
+    </div>
+    <nav class="stitch-shell-nav-list flex-1">
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/dashboard.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">dashboard</span>
+        <span class="stitch-shell-nav-label">Dashboard</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/import-export.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">swap_horiz</span>
+        <span class="stitch-shell-nav-label">Order Import</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/fulfillment-center.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">inventory_2</span>
+        <span class="stitch-shell-nav-label">Fulfillment Center</span>
+      </a>
+      <a aria-current="page" class="stitch-shell-nav-link" href="/stitch/order-stats.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">bar_chart</span>
+        <span class="stitch-shell-nav-label">Order Stats</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/email-management.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">mail</span>
+        <span class="stitch-shell-nav-label">Email Management</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/settings.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">settings</span>
+        <span class="stitch-shell-nav-label">Settings</span>
+      </a>
+    </nav>
+  </aside>
+
+  <header class="fixed top-0 z-40 ml-64 flex h-16 w-[calc(100%-16rem)] items-center justify-between bg-white/70 px-8 font-manrope backdrop-blur-xl">
+    <div class="flex items-center gap-4">
+      <span class="font-headline text-lg font-bold text-[#004A99]">Executive Wayfarer</span>
+    </div>
+    <div class="flex items-center gap-6">
+      <div class="relative w-72">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">search</span>
+        <input class="w-full rounded-lg bg-surface-container-highest py-2 pl-10 pr-4 text-sm focus:ring-2 focus:ring-primary/20" type="text" placeholder="Search statistics..." />
+      </div>
+      <button class="text-slate-500 transition-colors hover:text-primary"><span class="material-symbols-outlined">notifications</span></button>
+      <button class="text-slate-500 transition-colors hover:text-primary"><span class="material-symbols-outlined">help_outline</span></button>
+    </div>
+  </header>
+
+  <main class="ml-64 min-h-screen px-8 pb-12 pt-24">
+    <section class="mb-8 flex items-end justify-between gap-6">
+      <div class="max-w-3xl">
+        <h2 class="mb-2 text-3xl font-extrabold tracking-tight text-primary" data-stats-title>Order Statistics Overview</h2>
+        <p class="text-sm text-slate-500" data-stats-subtitle>Focus on order volume, status structure, and change history.</p>
+      </div>
+      <button class="flex items-center gap-2 rounded-md bg-gradient-to-r from-primary to-primary-container px-6 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20" data-stats-export>
+        <span class="material-symbols-outlined text-sm">download</span>
+        <span data-stats-export-label>Export CSV</span>
+      </button>
+    </section>
+
+    <section class="mb-8 rounded-xl bg-surface-container-lowest p-4 shadow-sm" data-order-stats-filter-bar>
+      <div class="flex flex-wrap items-center gap-3" data-order-stats-filters>
+        <div class="stitch-ui-filter-shell stitch-ui-order-stats-shell" data-order-stats-shell="booked">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">calendar_today</span>
+          <label data-order-booked-range-label>Booked Time</label>
+          <input id="order-booked-date-from" type="date" class="w-full rounded-lg bg-surface-container-high py-3 text-sm focus:ring-2 focus:ring-primary/20 stitch-ui-order-stats-field" />
+          <span data-order-stats-range-separator>-</span>
+          <input id="order-booked-date-to" type="date" class="w-full rounded-lg bg-surface-container-high py-3 text-sm focus:ring-2 focus:ring-primary/20 stitch-ui-order-stats-field" />
+        </div>
+        <div class="stitch-ui-filter-shell stitch-ui-order-stats-shell" data-order-stats-shell="travel">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">flight_takeoff</span>
+          <label data-order-travel-range-label>Travel Time</label>
+          <input id="order-travel-date-from" type="date" class="w-full rounded-lg bg-surface-container-high py-3 text-sm focus:ring-2 focus:ring-primary/20 stitch-ui-order-stats-field" />
+          <span data-order-stats-range-separator>-</span>
+          <input id="order-travel-date-to" type="date" class="w-full rounded-lg bg-surface-container-high py-3 text-sm focus:ring-2 focus:ring-primary/20 stitch-ui-order-stats-field" />
+        </div>
+        <div class="stitch-ui-filter-shell stitch-ui-order-stats-shell" data-order-stats-shell="change-type">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">swap_horiz</span>
+          <label data-order-change-type-label>Change Type</label>
+          <select id="order-change-type-filter" class="w-full rounded-lg bg-surface-container-high py-3 text-sm focus:ring-2 focus:ring-primary/20 stitch-ui-order-stats-field">
+            <option value="">All Types</option>
+            <option value="created">Created</option>
+            <option value="updated">Updated</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="rescheduled">Rescheduled</option>
+          </select>
+        </div>
+        <div class="stitch-ui-filter-shell stitch-ui-order-stats-shell" data-order-stats-shell="platform">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">filter_list</span>
+          <label data-order-change-platform-label>Platform</label>
+          <select id="order-change-platform-filter" class="w-full rounded-lg bg-surface-container-high py-3 text-sm focus:ring-2 focus:ring-primary/20 stitch-ui-order-stats-field">
+            <option value="">All Platforms</option>
+          </select>
+        </div>
+        <button
+          id="order-change-reset"
+          type="button"
+          class="rounded-md border border-outline-variant/20 bg-surface-container-low px-5 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high"
+          data-order-change-reset
+        >
+          Reset
+        </button>
+      </div>
+    </section>
+
+    <section class="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-12" data-order-stats-overview>
+      <div class="grid grid-cols-1 gap-3 xl:col-span-2" data-order-stats-kpi-grid>
+      <article class="rounded-xl bg-surface-container-lowest p-4">
+        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500" data-kpi-label="total_orders">Total Orders</p>
+        <h3 class="text-[2rem] leading-none font-headline font-extrabold text-primary" data-kpi-value="total_orders">0</h3>
+        <p class="mt-1 text-xs text-slate-500" data-kpi-note="total_orders"></p>
+      </article>
+      <article class="rounded-xl bg-surface-container-lowest p-4">
+        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500" data-kpi-label="unique_products">Products</p>
+        <h3 class="text-[2rem] leading-none font-headline font-extrabold text-primary" data-kpi-value="unique_products">0</h3>
+        <p class="mt-1 text-xs text-slate-500" data-kpi-note="unique_products"></p>
+      </article>
+      <article class="rounded-xl bg-surface-container-lowest p-4">
+        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500" data-kpi-label="confirmed_orders">Confirmed Orders</p>
+        <h3 class="text-[2rem] leading-none font-headline font-extrabold text-primary" data-kpi-value="confirmed_orders">0</h3>
+        <p class="mt-1 text-xs text-slate-500" data-kpi-note="confirmed_orders"></p>
+      </article>
+      <article class="rounded-xl bg-surface-container-lowest p-4">
+        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500" data-kpi-label="cancelled_orders">Cancelled Orders</p>
+        <h3 class="text-[2rem] leading-none font-headline font-extrabold text-primary" data-kpi-value="cancelled_orders">0</h3>
+        <p class="mt-1 text-xs text-slate-500" data-kpi-note="cancelled_orders"></p>
+      </article>
+      <article class="rounded-xl bg-surface-container-lowest p-4">
+        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500" data-kpi-label="pending_orders">Pending Orders</p>
+        <h3 class="text-[2rem] leading-none font-headline font-extrabold text-primary" data-kpi-value="pending_orders">0</h3>
+        <p class="mt-1 text-xs text-slate-500" data-kpi-note="pending_orders"></p>
+      </article>
+      <article class="rounded-xl bg-surface-container-lowest p-4">
+        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500" data-kpi-label="changed_orders">Changed Orders</p>
+        <h3 class="text-[2rem] leading-none font-headline font-extrabold text-primary" data-kpi-value="changed_orders">0</h3>
+        <p class="mt-1 text-xs text-slate-500" data-kpi-note="changed_orders"></p>
+      </article>
+      </div>
+      <section class="rounded-xl border border-outline-variant/10 bg-surface-container-lowest p-5 xl:col-span-10 flex flex-col h-full" data-order-stats-change-panel>
+        <div class="mb-4">
+          <h4 class="text-xl font-headline font-bold text-primary" data-order-changes-title>Order Change Records</h4>
+          <p class="mt-1 text-xs text-slate-500" data-order-changes-subtitle>Recent status and field changes captured during synchronization.</p>
+        </div>
+        <div class="max-h-[340px] overflow-auto pr-2 flex-1 min-h-0" data-order-stats-change-scroll>
+        <table class="w-full text-left font-body">
+          <thead class="border-b border-outline-variant/15 text-[10px] font-bold uppercase tracking-wider text-slate-400" data-order-change-headings>
+            <tr>
+              <th class="w-[160px] min-w-[160px] px-4 pb-4">Time</th>
+              <th class="w-[120px] min-w-[120px] px-4 pb-4">Type</th>
+              <th class="w-[180px] min-w-[180px] px-4 pb-4">Order ID</th>
+              <th class="w-[120px] min-w-[120px] px-4 pb-4">Platform</th>
+              <th class="px-4 pb-4">Change Summary</th>
+            </tr>
+          </thead>
+          <tbody class="text-sm" data-order-change-body></tbody>
+        </table>
+        </div>
+      </section>
+    </section>
+
+    <section class="rounded-xl bg-surface-container-low p-6">
+      <div class="mb-6 flex items-center justify-between">
+        <div>
+          <h4 class="text-xl font-headline font-bold text-primary" data-order-trend-title>Order Data Trend</h4>
+          <p class="mt-1 text-xs text-slate-500" data-order-trend-subtitle>Total, confirmed, and cancelled orders over time.</p>
+        </div>
+      </div>
+      <div class="rounded-xl border border-outline-variant/10 bg-surface-container-lowest p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+        <div id="order-trend-chart" class="h-[420px] w-full" aria-label="Order trend chart"></div>
+      </div>
+    </section>
+  </main>
+  <script src="/stitch/app.js"></script>
+</body>
+</html>

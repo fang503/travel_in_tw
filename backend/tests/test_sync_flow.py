@@ -1,0 +1,1455 @@
+from pathlib import Path
+import logging
+import shutil
+import tempfile
+from datetime import datetime
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, inspect, text
+
+from app.services.ai_import_preprocess_service import AIPreprocessDecision, AISheetDecision
+from app.db.schema import ensure_compatible_schema
+from app.services.parsers import KKDAY_REQUIRED_COLUMNS
+
+
+def login_as(client: TestClient, username: str, password: str) -> dict[str, str]:
+    response = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+def test_sync_flow_creates_orders(client: TestClient, auth_headers: dict[str, str], sample_dir: Path) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "KKday 主账号",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 200
+    platform_account_id = create_resp.json()["id"]
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": platform_account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["created_orders"] == 2
+
+    orders_resp = client.get("/api/orders", headers=auth_headers)
+    assert orders_resp.status_code == 200
+    orders = orders_resp.json()
+    assert len(orders) == 2
+    assert orders[0]["pax"] in {2, 3}
+
+
+def test_invalid_rows_enter_exception_pool(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    invalid_sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Klook 账号",
+            "source_platform": "Klook",
+            "import_dir": str(invalid_sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["exception_count"] >= 1
+
+    exceptions_resp = client.get("/api/import-exceptions", headers=auth_headers)
+    assert exceptions_resp.status_code == 200
+    assert len(exceptions_resp.json()) >= 1
+
+
+def test_rezio_workbook_is_grouped_into_single_order(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    rezio_sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Rezio 主账号",
+            "source_platform": "Rezio",
+            "import_dir": str(rezio_sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 200
+    platform_account_id = create_resp.json()["id"]
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": platform_account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["created_orders"] == 1
+
+    orders_resp = client.get("/api/orders", headers=auth_headers)
+    orders = orders_resp.json()
+    assert len(orders) == 1
+    assert orders[0]["source_platform"] == "Rezio"
+    assert orders[0]["pax"] == 2
+    assert orders[0]["raw_payload"]["travellers"][0]["passport_name"] == "LUO MING"
+
+
+def test_rezio_invalid_sample_enters_exception_pool(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    rezio_invalid_sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Rezio 异常账号",
+            "source_platform": "Rezio",
+            "import_dir": str(rezio_invalid_sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 200
+    account_id = create_resp.json()["id"]
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["created_orders"] == 0
+    assert sync_resp.json()["exception_count"] >= 1
+
+    exceptions_resp = client.get("/api/import-exceptions", headers=auth_headers)
+    assert exceptions_resp.status_code == 200
+    exceptions = exceptions_resp.json()
+    assert exceptions
+    assert any(item["exception_type"] == "missing_order_id" for item in exceptions)
+
+
+def test_can_upload_import_file(client: TestClient, auth_headers: dict[str, str]) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Upload Test Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    upload_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("uploaded.csv", b"order no,customer name,product name\nU-001,Tester,Trip", "text/csv")},
+        headers=auth_headers,
+    )
+    assert upload_resp.status_code == 200
+    assert upload_resp.json()["file_name"].startswith("uploaded")
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    assert len(files_resp.json()) == 1
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_platform_account_can_update_and_delete(client: TestClient, auth_headers: dict[str, str]) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Editable Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 200
+    account_id = create_resp.json()["id"]
+
+    update_resp = client.put(
+        f"/api/platform-accounts/{account_id}",
+        json={
+            "name": "Edited Account",
+            "source_platform": "Rezio",
+            "import_dir": str(import_dir / "edited"),
+            "sync_interval_minutes": 120,
+            "template_version": "v1",
+            "is_active": False,
+        },
+        headers=auth_headers,
+    )
+    assert update_resp.status_code == 200
+    assert update_resp.json()["name"] == "Edited Account"
+    assert update_resp.json()["source_platform"] == "Rezio"
+    assert update_resp.json()["sync_interval_minutes"] == 120
+    assert update_resp.json()["is_active"] is False
+
+    list_resp = client.get("/api/platform-accounts", headers=auth_headers)
+    assert list_resp.status_code == 200
+    assert any(item["id"] == account_id and item["name"] == "Edited Account" for item in list_resp.json())
+
+    delete_resp = client.delete(f"/api/platform-accounts/{account_id}", headers=auth_headers)
+    assert delete_resp.status_code == 200
+
+    after_delete_resp = client.get("/api/platform-accounts", headers=auth_headers)
+    assert after_delete_resp.status_code == 200
+    assert all(item["id"] != account_id for item in after_delete_resp.json())
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_duplicate_upload_creates_timestamped_file(client: TestClient, auth_headers: dict[str, str]) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Duplicate Upload Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    first_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("same.csv", b"order no,customer name,product name\nU-001,Tester,Trip", "text/csv")},
+        headers=auth_headers,
+    )
+    second_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("same.csv", b"order no,customer name,product name\nU-001,Tester,Trip", "text/csv")},
+        headers=auth_headers,
+    )
+
+    assert first_resp.status_code == 200
+    assert second_resp.status_code == 200
+    assert first_resp.json()["fingerprint"] == second_resp.json()["fingerprint"]
+    assert first_resp.json()["file_name"] != second_resp.json()["file_name"]
+    assert second_resp.json()["file_name"].startswith("same-")
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    assert len(files_resp.json()) == 2
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_duplicate_upload_remains_pending_and_can_sync_again(client: TestClient, auth_headers: dict[str, str]) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Duplicate Sync Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    payload = b"order no,customer name,product name\nU-001,Tester,Trip"
+
+    client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("same.csv", payload, "text/csv")},
+        headers=auth_headers,
+    )
+    first_sync = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert first_sync.status_code == 200
+
+    second_upload = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("same.csv", payload, "text/csv")},
+        headers=auth_headers,
+    )
+    assert second_upload.status_code == 200
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    files = files_resp.json()
+    pending_duplicates = [item for item in files if item["file_name"] == second_upload.json()["file_name"]]
+    assert len(pending_duplicates) == 1
+    assert pending_duplicates[0]["processed"] is False
+
+    second_sync = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert second_sync.status_code == 200
+    assert second_sync.json()["files_scanned"] == 2
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_run_file_endpoint_processes_only_selected_file(client: TestClient, auth_headers: dict[str, str], sample_dir: Path) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Single File Sync Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    source_bytes = (sample_dir / "kkday_orders.csv").read_bytes()
+
+    first_upload = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("kkday_orders.csv", source_bytes, "text/csv")},
+        headers=auth_headers,
+    )
+    second_upload = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("kkday_orders.csv", source_bytes, "text/csv")},
+        headers=auth_headers,
+    )
+    assert first_upload.status_code == 200
+    assert second_upload.status_code == 200
+
+    run_file_resp = client.post(
+        "/api/sync-jobs/run-file",
+        json={
+            "platform_account_id": account_id,
+            "file_name": first_upload.json()["file_name"],
+            "trigger_mode": "manual",
+        },
+        headers=auth_headers,
+    )
+    assert run_file_resp.status_code == 200
+    assert run_file_resp.json()["files_scanned"] == 1
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    files = {item["file_name"]: item for item in files_resp.json()}
+    assert files[first_upload.json()["file_name"]]["processed"] is True
+    assert files[second_upload.json()["file_name"]]["processed"] is False
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_orders_endpoint_supports_server_side_filters(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+    rezio_sample_dir: Path,
+) -> None:
+    kkday_account_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "KKday Filter Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    kkday_account_id = kkday_account_resp.json()["id"]
+
+    rezio_account_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Rezio Filter Account",
+            "source_platform": "Rezio",
+            "import_dir": str(rezio_sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    rezio_account_id = rezio_account_resp.json()["id"]
+
+    client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": kkday_account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": rezio_account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+
+    rezio_orders_resp = client.get("/api/orders", params={"source_platform": "Rezio"}, headers=auth_headers)
+    assert rezio_orders_resp.status_code == 200
+    rezio_orders = rezio_orders_resp.json()
+    assert len(rezio_orders) == 1
+    assert rezio_orders[0]["source_platform"] == "Rezio"
+
+    keyword_resp = client.get(
+        "/api/orders",
+        params={"platform_account_id": kkday_account_id, "keyword": "26KKTEST001"},
+        headers=auth_headers,
+    )
+    assert keyword_resp.status_code == 200
+    keyword_orders = keyword_resp.json()
+    assert len(keyword_orders) == 1
+    assert keyword_orders[0]["platform_order_id"] == "26KKTEST001"
+
+    booked_date_resp = client.get("/api/orders", params={"booked_date_from": "2026-04-02", "booked_date_to": "2026-04-02"}, headers=auth_headers)
+    assert booked_date_resp.status_code == 200
+    booked_date_orders = booked_date_resp.json()
+    assert len(booked_date_orders) == 1
+    assert booked_date_orders[0]["platform_order_id"] == "26KKTEST002"
+
+    travel_date_resp = client.get("/api/orders", params={"travel_date_from": "2026-05-02"}, headers=auth_headers)
+    assert travel_date_resp.status_code == 200
+    travel_date_orders = travel_date_resp.json()
+    assert len(travel_date_orders) == 1
+    assert travel_date_orders[0]["platform_order_id"] == "26KKTEST002"
+
+    rezio_status = rezio_orders[0]["status"]
+    status_resp = client.get("/api/orders", params={"status": rezio_status}, headers=auth_headers)
+    assert status_resp.status_code == 200
+    status_orders = status_resp.json()
+    assert len(status_orders) == 1
+    assert status_orders[0]["platform_account_id"] == rezio_account_id
+
+
+def test_order_stats_overview_returns_import_focused_metrics(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Stats Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+
+    stats_resp = client.get(
+        "/api/order-stats/overview",
+        params={"days": 30, "platform_account_id": account_id},
+        headers=auth_headers,
+    )
+    assert stats_resp.status_code == 200
+    payload = stats_resp.json()
+    assert len(payload["kpis"]) == 6
+    assert len(payload["order_trend"]) == 30
+    assert "recent_order_changes" in payload
+    assert payload["recent_order_changes"]
+    assert payload["recent_order_changes"][0]["change_type"] in {"created", "updated", "cancelled", "rescheduled"}
+
+
+def test_order_stats_change_summary_shows_before_after_values_and_supports_date_range(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Change Summary Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    first_sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert first_sync_resp.status_code == 200
+
+    sample_file = sample_dir / "kkday_orders.csv"
+    updated_file = sample_dir / "kkday_orders_update.csv"
+    updated_content = sample_file.read_text(encoding="utf-8-sig").replace("VIP", "VIP-UPDATED", 1)
+    updated_file.write_text(updated_content, encoding="utf-8-sig")
+
+    second_sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert second_sync_resp.status_code == 200
+    assert second_sync_resp.json()["updated_orders"] >= 1
+
+    stats_resp = client.get(
+        "/api/order-stats/overview",
+        params={
+            "days": 30,
+            "platform_account_id": account_id,
+            "change_type": "updated",
+            "booked_date_from": "2026-04-01",
+            "booked_date_to": "2026-04-01",
+        },
+        headers=auth_headers,
+    )
+    assert stats_resp.status_code == 200
+    payload = stats_resp.json()
+    assert payload["recent_order_changes"]
+    assert "备注:" in payload["recent_order_changes"][0]["change_summary"]
+    assert "VIP-UPDATED" in payload["recent_order_changes"][0]["change_summary"]
+    assert "->" in payload["recent_order_changes"][0]["change_summary"]
+    total_orders_kpi = next(item for item in payload["kpis"] if item["label"] == "total_orders")
+    changed_orders_kpi = next(item for item in payload["kpis"] if item["label"] == "changed_orders")
+    assert total_orders_kpi["value"] == 1
+    assert changed_orders_kpi["value"] == 1
+    assert len(payload["order_trend"]) == 1
+
+    future_resp = client.get(
+        "/api/order-stats/overview",
+        params={
+            "days": 30,
+            "platform_account_id": account_id,
+            "change_type": "updated",
+            "booked_date_from": "2099-01-01",
+            "booked_date_to": "2099-01-31",
+        },
+        headers=auth_headers,
+    )
+    assert future_resp.status_code == 200
+    future_payload = future_resp.json()
+    assert future_payload["recent_order_changes"] == []
+    changed_orders_kpi = next(item for item in future_payload["kpis"] if item["label"] == "changed_orders")
+    assert changed_orders_kpi["value"] == 0
+
+
+def test_orders_export_respects_current_filters(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Export Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+
+    export_resp = client.get(
+        "/api/orders/export",
+        params={"platform_account_id": account_id, "keyword": "26KKTEST001"},
+        headers=auth_headers,
+    )
+
+    assert export_resp.status_code == 200
+    assert "text/csv" in export_resp.headers["content-type"]
+    assert "26KKTEST001" in export_resp.text
+    assert "26KKTEST002" not in export_resp.text
+
+
+def test_scheduled_email_tick_parses_matches_and_applies_common_order_change(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+    monkeypatch,
+) -> None:
+    from app.db import session as db_session
+    from app.models.email_account import EmailAccount
+    from app.models.email_message import EmailMessage
+    from app.models.order import Order
+    from app.services import email_sync_service
+
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Email Change Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+
+    with db_session.SessionLocal() as db:
+        account = EmailAccount(
+            email_address="ops@example.com",
+            display_name="Ops",
+            provider="custom",
+            imap_host="imap.example.com",
+            imap_port=993,
+            imap_username="ops@example.com",
+            imap_password_encrypted="placeholder",
+            smtp_host="smtp.example.com",
+            smtp_port=587,
+            smtp_username="ops@example.com",
+            smtp_password_encrypted="placeholder",
+            sync_enabled=True,
+            sync_interval_minutes=30,
+        )
+        db.add(account)
+        db.flush()
+        db.add(
+            EmailMessage(
+                email_account_id=account.id,
+                message_id="change-001",
+                from_address="notice@mail.kkday.com",
+                from_name="KKday",
+                to_addresses=["ops@example.com"],
+                subject="KKday 訂單改期通知 訂單編號：26KKTEST001",
+                body_text="訂單編號：26KKTEST001\n改期至：2026-05-03\n人數：4\n航班編號：BR123\n備註：客人已確認",
+                received_at=datetime.utcnow(),
+                source_platform="kkday",
+                processing_status="pending",
+            )
+        )
+        db.commit()
+
+        monkeypatch.setattr(email_sync_service, "sync_emails_for_account", lambda *_args, **_kwargs: 0)
+        email_sync_service.scheduled_email_sync_tick(db)
+
+        order = db.query(Order).filter(Order.platform_order_id == "26KKTEST001").first()
+        assert order is not None
+        assert order.travel_date.isoformat() == "2026-05-03"
+        assert order.status == "rescheduled"
+        assert order.pax == 4
+        assert order.flight_number == "BR123"
+        assert order.remarks == "客人已確認"
+
+
+def test_order_timeline_unifies_order_changes_email_events_and_fulfillment(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Timeline Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    orders_resp = client.get("/api/orders", params={"platform_account_id": account_id}, headers=auth_headers)
+    order_id = orders_resp.json()[0]["id"]
+
+    timeline_resp = client.get(f"/api/orders/{order_id}/timeline", headers=auth_headers)
+
+    assert timeline_resp.status_code == 200
+    payload = timeline_resp.json()
+    sources = {item["source"] for item in payload["items"]}
+    assert "order_change" in sources
+    assert "fulfillment" in sources
+
+
+def test_upload_auto_preprocesses_alias_headers_into_importable_file(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "AI Preprocess Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    upload_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={
+            "file": (
+                "alias-headers.csv",
+                (
+                    "order no,order status,departure date,booking date,product name,quantity\n"
+                    "AI-001,Confirmed,2026-05-18,2026-04-18 10:20,Airport Transfer,2\n"
+                ).encode("utf-8"),
+                "text/csv",
+            )
+        },
+        headers=auth_headers,
+    )
+    assert upload_resp.status_code == 200
+    payload = upload_resp.json()
+    assert payload["analysis_status"] == "importable"
+    assert payload["transformed"] is True
+    assert payload["normalized_file_name"]
+
+    import_resp = client.post(
+        "/api/sync-jobs/run-file",
+        json={"platform_account_id": account_id, "file_name": payload["file_name"], "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert import_resp.status_code == 200
+    assert import_resp.json()["created_orders"] == 1
+
+    orders_resp = client.get("/api/orders", params={"platform_account_id": account_id}, headers=auth_headers)
+    orders = orders_resp.json()
+    assert len(orders) == 1
+    assert orders[0]["platform_order_id"] == "AI-001"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_upload_marks_unimportable_file_and_returns_reason(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Unimportable Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    upload_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("broken.csv", b"foo,bar,baz\n1,2,3\n", "text/csv")},
+        headers=auth_headers,
+    )
+    assert upload_resp.status_code == 200
+    payload = upload_resp.json()
+    assert payload["analysis_status"] == "unimportable"
+    assert payload["analysis_summary"] == "无法导入"
+    assert "预处理结果" in payload["analysis_detail"]
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    assert files_resp.json()[0]["analysis_status"] == "unimportable"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_ai_preprocess_settings_api_can_read_and_update(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    get_resp = client.get("/api/ai-preprocess-settings", headers=auth_headers)
+    assert get_resp.status_code == 200
+    assert get_resp.json()["provider"] == "openai"
+
+    update_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "provider": "openai",
+            "model": "gpt-5.4",
+            "api_key": "test-key",
+            "base_url": "https://example.com/v1",
+            "timeout_seconds": 120,
+        },
+        headers=auth_headers,
+    )
+    assert update_resp.status_code == 200
+    payload = update_resp.json()
+    assert payload["enabled"] is True
+    assert payload["api_key"] == "test-key"
+    assert payload["base_url"] == "https://example.com/v1"
+    assert payload["timeout_seconds"] == 120
+
+
+def test_upload_can_use_ai_preprocess_when_switch_is_enabled(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    from app.services import import_preprocess_service
+
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "AI Skill Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    settings_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "provider": "openai",
+            "model": "gpt-5.4",
+            "api_key": "fake-key",
+            "timeout_seconds": 90,
+        },
+        headers=auth_headers,
+    )
+    assert settings_resp.status_code == 200
+
+    def fake_ai_decision(platform, workbook_preview, runtime_config=None):
+        assert platform == "KKday"
+        assert "sheet1" in workbook_preview
+        assert runtime_config is not None
+        assert runtime_config.enabled is True
+        return AIPreprocessDecision(
+            status="importable",
+            summary="AI 宸茶瘑鍒瓧娈靛苟鍙鍏?",
+            detail_message="AI 鏍规嵁 skill 杩斿洖浜嗗瓧娈垫槧灏勩€?",
+            sheets=[
+                AISheetDecision(
+                    sheet_name="sheet1",
+                    template="kkday",
+                    header_row_index=0,
+                    column_mapping={
+                        "serial_no": KKDAY_REQUIRED_COLUMNS[0],
+                        "status_text": KKDAY_REQUIRED_COLUMNS[1],
+                        "journey_day": KKDAY_REQUIRED_COLUMNS[2],
+                        "ordered_at": KKDAY_REQUIRED_COLUMNS[3],
+                        "item_title": KKDAY_REQUIRED_COLUMNS[4],
+                        "total_people": KKDAY_REQUIRED_COLUMNS[5],
+                    },
+                )
+            ],
+        )
+
+    monkeypatch.setattr(import_preprocess_service, "get_ai_preprocess_decision", fake_ai_decision)
+
+    upload_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={
+            "file": (
+                "ai-needed.csv",
+                (
+                    "serial_no,status_text,journey_day,ordered_at,item_title,total_people\n"
+                    "AI-SKILL-001,Confirmed,2026-05-20,2026-04-18 12:30,Pickup Service,3\n"
+                ).encode("utf-8"),
+                "text/csv",
+            )
+        },
+        headers=auth_headers,
+    )
+    assert upload_resp.status_code == 200
+    payload = upload_resp.json()
+    assert payload["analysis_status"] == "importable"
+    assert payload["transformed"] is True
+    assert payload["normalized_file_name"].endswith("__ai_normalized.xlsx")
+
+    import_resp = client.post(
+        "/api/sync-jobs/run-file",
+        json={"platform_account_id": account_id, "file_name": payload["file_name"], "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert import_resp.status_code == 200
+    assert import_resp.json()["created_orders"] == 1
+
+    orders_resp = client.get("/api/orders", params={"platform_account_id": account_id}, headers=auth_headers)
+    orders = orders_resp.json()
+    assert len(orders) == 1
+    assert orders[0]["platform_order_id"] == "AI-SKILL-001"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_auth_flow_supports_me_logout_and_change_password(client: TestClient, auth_headers: dict[str, str]) -> None:
+    me_resp = client.get("/api/auth/me", headers=auth_headers)
+    assert me_resp.status_code == 200
+    assert me_resp.json()["username"] == "admin"
+    assert "users.manage" in me_resp.json()["permissions"]
+
+    change_resp = client.post(
+        "/api/auth/change-password",
+        json={"old_password": "admin123456", "new_password": "admin654321"},
+        headers=auth_headers,
+    )
+    assert change_resp.status_code == 200
+
+    old_login_resp = client.post("/api/auth/login", json={"username": "admin", "password": "admin123456"})
+    assert old_login_resp.status_code == 401
+
+    new_login_resp = client.post("/api/auth/login", json={"username": "admin", "password": "admin654321"})
+    assert new_login_resp.status_code == 200
+    new_headers = {"Authorization": f"Bearer {new_login_resp.json()['token']}"}
+
+    logout_resp = client.post("/api/auth/logout", headers=new_headers)
+    assert logout_resp.status_code == 200
+
+    me_after_logout_resp = client.get("/api/auth/me", headers=new_headers)
+    assert me_after_logout_resp.status_code == 401
+
+
+def test_auth_sessions_support_multiple_devices_and_single_session_revoke(client: TestClient) -> None:
+    desktop_login = client.post(
+        "/api/auth/login",
+        json={"username": "admin", "password": "admin123456"},
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/120.0"},
+    )
+    mobile_login = client.post(
+        "/api/auth/login",
+        json={"username": "admin", "password": "admin123456"},
+        headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/605.1"},
+    )
+    assert desktop_login.status_code == 200
+    assert mobile_login.status_code == 200
+    assert desktop_login.json()["token"] != mobile_login.json()["token"]
+
+    desktop_headers = {"Authorization": f"Bearer {desktop_login.json()['token']}"}
+    mobile_headers = {"Authorization": f"Bearer {mobile_login.json()['token']}"}
+    sessions_resp = client.get("/api/auth/sessions", headers=desktop_headers)
+    assert sessions_resp.status_code == 200
+    sessions = sessions_resp.json()
+    assert len(sessions) == 2
+    assert sum(1 for item in sessions if item["is_current"]) == 1
+    assert any("Windows" in item["device_label"] for item in sessions)
+    assert any("iPhone" in item["device_label"] for item in sessions)
+
+    mobile_session = next(item for item in sessions if "iPhone" in item["device_label"])
+    revoke_resp = client.delete(f"/api/auth/sessions/{mobile_session['id']}", headers=desktop_headers)
+    assert revoke_resp.status_code == 200
+
+    desktop_me_resp = client.get("/api/auth/me", headers=desktop_headers)
+    assert desktop_me_resp.status_code == 200
+
+    mobile_me_resp = client.get("/api/auth/me", headers=mobile_headers)
+    assert mobile_me_resp.status_code == 401
+
+
+def test_auth_sessions_support_multiple_users_at_the_same_time(client: TestClient, auth_headers: dict[str, str]) -> None:
+    create_user_resp = client.post(
+        "/api/users",
+        json={
+            "username": "operator2",
+            "full_name": "Second Operator",
+            "role": "operator",
+            "password": "operator234",
+            "is_active": True,
+            "assigned_platform_account_ids": [],
+        },
+        headers=auth_headers,
+    )
+    assert create_user_resp.status_code == 200
+
+    admin_me_resp = client.get("/api/auth/me", headers=auth_headers)
+    operator_headers = login_as(client, "operator2", "operator234")
+    operator_me_resp = client.get("/api/auth/me", headers=operator_headers)
+    assert admin_me_resp.status_code == 200
+    assert operator_me_resp.status_code == 200
+    assert admin_me_resp.json()["username"] == "admin"
+    assert operator_me_resp.json()["username"] == "operator2"
+
+    forbidden_users_resp = client.get("/api/users", headers=operator_headers)
+    assert forbidden_users_resp.status_code == 403
+
+    update_user_resp = client.put(
+        f"/api/users/{create_user_resp.json()['id']}",
+        json={
+            "full_name": "Second Operator",
+            "role": "operator",
+            "password": None,
+            "is_active": False,
+            "assigned_platform_account_ids": [],
+        },
+        headers=auth_headers,
+    )
+    assert update_user_resp.status_code == 200
+
+    operator_after_disable_resp = client.get("/api/auth/me", headers=operator_headers)
+    assert operator_after_disable_resp.status_code == 401
+
+
+def test_operator_permissions_allow_operational_work_but_block_admin_management(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    create_account_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Operator Scope Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_account_resp.json()["id"]
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+
+    create_user_resp = client.post(
+        "/api/users",
+        json={
+            "username": "operator1",
+            "full_name": "Operator User",
+            "role": "operator",
+            "password": "operator123",
+            "is_active": True,
+            "assigned_platform_account_ids": [],
+        },
+        headers=auth_headers,
+    )
+    assert create_user_resp.status_code == 200
+
+    operator_headers = login_as(client, "operator1", "operator123")
+    me_resp = client.get("/api/auth/me", headers=operator_headers)
+    assert me_resp.status_code == 200
+    payload = me_resp.json()
+    assert payload["role"] == "operator"
+    assert "email.manage" in payload["permissions"]
+    assert "platform_accounts.manage" not in payload["permissions"]
+
+    orders_resp = client.get("/api/orders", headers=operator_headers)
+    assert orders_resp.status_code == 200
+    assert len(orders_resp.json()) == 2
+
+    stats_resp = client.get("/api/order-stats/overview", headers=operator_headers)
+    assert stats_resp.status_code == 200
+
+    email_resp = client.get("/api/email-accounts", headers=operator_headers)
+    assert email_resp.status_code == 200
+
+    forbidden_account_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Forbidden",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=operator_headers,
+    )
+    assert forbidden_account_resp.status_code == 403
+
+    forbidden_users_resp = client.get("/api/users", headers=operator_headers)
+    assert forbidden_users_resp.status_code == 403
+
+
+def test_vendor_permissions_are_scoped_to_assigned_platform_accounts(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+    rezio_sample_dir: Path,
+) -> None:
+    kkday_account_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Vendor KKday Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    kkday_account_id = kkday_account_resp.json()["id"]
+    rezio_account_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Vendor Rezio Account",
+            "source_platform": "Rezio",
+            "import_dir": str(rezio_sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    rezio_account_id = rezio_account_resp.json()["id"]
+
+    client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": kkday_account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": rezio_account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+
+    create_user_resp = client.post(
+        "/api/users",
+        json={
+            "username": "vendor1",
+            "full_name": "Vendor User",
+            "role": "vendor",
+            "password": "vendor123",
+            "is_active": True,
+            "assigned_platform_account_ids": [kkday_account_id],
+        },
+        headers=auth_headers,
+    )
+    assert create_user_resp.status_code == 200
+
+    vendor_headers = login_as(client, "vendor1", "vendor123")
+    me_resp = client.get("/api/auth/me", headers=vendor_headers)
+    assert me_resp.status_code == 200
+    payload = me_resp.json()
+    assert payload["role"] == "vendor"
+    assert payload["assigned_platform_account_ids"] == [kkday_account_id]
+    assert "orders.view" in payload["permissions"]
+    assert "stats.view" not in payload["permissions"]
+
+    accounts_resp = client.get("/api/platform-accounts", headers=vendor_headers)
+    assert accounts_resp.status_code == 200
+    accounts = accounts_resp.json()
+    assert len(accounts) == 1
+    assert accounts[0]["id"] == kkday_account_id
+
+    dashboard_resp = client.get("/api/dashboard", headers=vendor_headers)
+    assert dashboard_resp.status_code == 200
+    assert dashboard_resp.json()["order_count"] == 2
+
+    orders_resp = client.get("/api/orders", headers=vendor_headers)
+    assert orders_resp.status_code == 200
+    orders = orders_resp.json()
+    assert len(orders) == 2
+    assert all(item["platform_account_id"] == kkday_account_id for item in orders)
+
+    forbidden_scope_resp = client.get(
+        "/api/orders",
+        params={"platform_account_id": rezio_account_id},
+        headers=vendor_headers,
+    )
+    assert forbidden_scope_resp.status_code == 403
+
+    stats_resp = client.get("/api/order-stats/overview", headers=vendor_headers)
+    assert stats_resp.status_code == 403
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": kkday_account_id, "trigger_mode": "manual"},
+        headers=vendor_headers,
+    )
+    assert sync_resp.status_code == 403
+
+
+def test_request_id_header_is_returned(client: TestClient) -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.headers["X-Request-ID"]
+
+
+def test_login_preflight_allows_localhost_and_loopback_dev_origins(client: TestClient) -> None:
+    response = client.options(
+        "/api/auth/login",
+        headers={
+            "Origin": "http://127.0.0.1:6322",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:6322"
+
+
+def test_upload_failure_returns_request_id_and_writes_runtime_log(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+    caplog,
+) -> None:
+    from app.api import routes
+    from app import main as app_main
+
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Exploding Upload Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    def raise_upload_error(*args, **kwargs):
+        raise RuntimeError("simulated upload failure")
+
+    monkeypatch.setattr(routes, "save_uploaded_import_file", raise_upload_error)
+
+    with caplog.at_level(logging.ERROR):
+        with TestClient(app_main.app, raise_server_exceptions=False) as error_client:
+            response = error_client.post(
+                f"/api/platform-accounts/{account_id}/upload-order-file",
+                files={"file": ("broken.csv", b"broken", "text/csv")},
+                headers=auth_headers,
+            )
+
+    assert response.status_code == 500
+    assert response.headers["X-Request-ID"]
+    assert response.json()["request_id"] == response.headers["X-Request-ID"]
+    assert "upload.failed" in caplog.text
+    assert "unhandled_exception" in caplog.text
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_kkday_sync_persists_p0_order_fields_and_default_traveler(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "KKday P0 Account",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+
+    orders_resp = client.get("/api/orders", params={"platform_account_id": account_id}, headers=auth_headers)
+    assert orders_resp.status_code == 200
+    first_order = next(item for item in orders_resp.json() if item["platform_order_id"] == "26KKTEST001")
+    assert first_order["package_name"]
+    assert first_order["quantity"] == 2
+    assert first_order["adult_count"] == 2
+    assert first_order["child_count"] == 0
+    assert first_order["customer_nationality"] == "TW"
+    assert first_order["service_type"] == "visa"
+    assert first_order["visa_option"]
+    assert first_order["source_file_name"] == "kkday_orders.csv"
+    assert first_order["source_batch_id"] is not None
+    assert len(first_order["travelers"]) == 1
+    assert first_order["travelers"][0]["full_name"] == "王小明"
+    assert first_order["fulfillment"]["service_type"] == "visa"
+
+
+def test_klook_sync_persists_structured_flight_and_contact_fields(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    klook_sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Klook P0 Account",
+            "source_platform": "Klook",
+            "import_dir": str(klook_sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["created_orders"] == 1
+
+    orders_resp = client.get("/api/orders", params={"platform_account_id": account_id}, headers=auth_headers)
+    order = orders_resp.json()[0]
+    assert order["platform_order_id"] == "BXT207093"
+    assert order["package_name"]
+    assert order["service_type"] == "fast_track"
+    assert order["service_direction"] == "arrival"
+    assert order["airport_code"] == "HAN"
+    assert order["flight_number"] == "JL751"
+    assert order["arrival_date"] == "2026-05-10"
+    assert order["arrival_time"] == "21:50"
+    assert order["contact_value"] == "YYY"
+    assert len(order["travelers"]) == 1
+    assert order["travelers"][0]["nationality"] == "日本"
+    assert len(order["flights"]) >= 1
+    assert order["flights"][0]["segment_type"] == "arrival"
+
+
+def test_rezio_sync_persists_travelers_flights_and_fulfillment_fields(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    rezio_sample_dir: Path,
+) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Rezio P0 Account",
+            "source_platform": "Rezio",
+            "import_dir": str(rezio_sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+
+    orders_resp = client.get("/api/orders", params={"platform_account_id": account_id}, headers=auth_headers)
+    order = orders_resp.json()[0]
+    assert order["platform_order_id"] == "RZ260318XM0155"
+    assert order["package_name"]
+    assert order["service_type"] == "fast_track"
+    assert order["service_direction"] == "arrival"
+    assert order["airport_code"] == "PQC"
+    assert order["arrival_date"] == "2026-02-21"
+    assert order["departure_date"] == "2026-01-31"
+    assert len(order["travelers"]) == 2
+    assert order["travelers"][0]["passport_name"] == "LUO MING"
+    assert len(order["flights"]) == 2
+    assert {item["segment_type"] for item in order["flights"]} == {"arrival", "departure"}
+    assert order["fulfillment"]["status"] == order["status"]
+
+
+def test_schema_compatibility_upgrade_adds_new_order_columns() -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    db_path = tmp_dir / "compatibility.db"
+    engine = create_engine(f"sqlite:///{db_path}", future=True)
+
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE orders (
+                        id INTEGER PRIMARY KEY,
+                        platform_account_id INTEGER NOT NULL,
+                        source_platform VARCHAR(32) NOT NULL,
+                        platform_order_id VARCHAR(100) NOT NULL,
+                        supplier_order_id VARCHAR(100),
+                        customer_name VARCHAR(100),
+                        phone VARCHAR(50),
+                        email VARCHAR(255),
+                        product_name VARCHAR(255),
+                        product_code VARCHAR(100),
+                        travel_date DATE,
+                        pax INTEGER,
+                        amount NUMERIC(12, 2),
+                        currency VARCHAR(16),
+                        status VARCHAR(32),
+                        booked_at DATETIME,
+                        remarks TEXT,
+                        raw_payload JSON,
+                        created_at DATETIME,
+                        updated_at DATETIME
+                    )
+                    """
+                )
+            )
+
+        ensure_compatible_schema(engine)
+        columns = {item["name"] for item in inspect(engine).get_columns("orders")}
+        assert "package_name" in columns
+        assert "customer_nationality" in columns
+        assert "arrival_date" in columns
+        assert "visa_option" in columns
+        assert "source_batch_id" in columns
+    finally:
+        engine.dispose()
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_schema_compatibility_upgrade_adds_session_device_columns() -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    db_path = tmp_dir / "session-compatibility.db"
+    engine = create_engine(f"sqlite:///{db_path}", future=True)
+
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE user_sessions (
+                        id INTEGER PRIMARY KEY,
+                        user_id INTEGER NOT NULL,
+                        token_hash VARCHAR(64) NOT NULL,
+                        expires_at DATETIME NOT NULL,
+                        created_at DATETIME NOT NULL,
+                        last_used_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+
+        ensure_compatible_schema(engine)
+        columns = {item["name"] for item in inspect(engine).get_columns("user_sessions")}
+        assert "device_label" in columns
+        assert "user_agent" in columns
+        assert "ip_address" in columns
+    finally:
+        engine.dispose()
+        shutil.rmtree(tmp_dir, ignore_errors=True)

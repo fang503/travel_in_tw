@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>订单业务流程图</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at top left, #eef6ff 0, #eef6ff 18%, transparent 45%),
+        radial-gradient(circle at bottom right, #f5f9ef 0, #f5f9ef 16%, transparent 42%),
+        #f7f8fa;
+      font-family: inherit;
+    }
+
+    .canvas {
+      width: max-content;
+      max-width: 100%;
+      padding: 24px 28px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(27, 31, 35, 0.08);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+    }
+
+    .mermaid {
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <pre class="mermaid">
+flowchart LR
+    A["旅游平台订单&lt;br/&gt;KKday / Klook / 携程"] --&gt; B["自动导入订单文件"]
+    B --&gt; C["AI 整理与标准化"]
+    C --&gt; D["统一订单中心"]
+
+    E["平台通知邮件&lt;br/&gt;改单 / 取消 / 补充资料"] --&gt; F["邮件订阅与自动识别"]
+    F --&gt; G["邮件内容提取与订单匹配"]
+    G --&gt; D
+
+    D --&gt; H["筛选 / 导出 / 异常处理"]
+    D --&gt; I["AI 智能客服识别订单"]
+    I --&gt; J["自动确认行程"]
+    J --&gt; K["回写确认结果"]
+    K --&gt; D
+
+    D --&gt; L["AI 对话助手页面"]
+    L --&gt; M["MCP 服务调用&lt;br/&gt;订单 / 履约 / 邮件 / 导出"]
+    M --&gt; D
+    J --&gt; N["复杂问题转人工"]
+    </pre>
+  </div>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      securityLevel: "loose",
+      fontFamily: "\"Microsoft YaHei\", \"PingFang SC\", \"Noto Sans SC\", sans-serif",
+      themeVariables: {
+        background: "#ffffff",
+        primaryColor: "#e8f1ff",
+        primaryBorderColor: "#1d4ed8",
+        primaryTextColor: "#0f172a",
+        lineColor: "#2563eb",
+        secondaryColor: "#eefbf3",
+        tertiaryColor: "#fff7ed",
+        edgeLabelBackground: "#ffffff"
+      },
+      flowchart: {
+        nodeSpacing: 36,
+        rankSpacing: 42,
+        curve: "basis",
+        padding: 18,
+        htmlLabels: true
+      }
+    });
+  </script>
+</body>
+</html>

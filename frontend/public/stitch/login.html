@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wayfarer | 登录</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: "#00346f",
+            "primary-container": "#004a99",
+            surface: "#f8f9fa",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-highest": "#e1e3e4",
+            outline: "#737783",
+            "outline-variant": "#c2c6d3",
+          },
+          fontFamily: {
+            headline: ["Manrope", "sans-serif"],
+            body: ["Inter", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-surface font-body text-slate-900">
+  <main class="flex min-h-screen items-center justify-center px-6 py-12">
+    <div class="w-full max-w-md overflow-hidden rounded-3xl border border-outline-variant/40 bg-surface-container-lowest shadow-[0_20px_60px_rgba(0,52,111,0.12)]">
+      <div class="bg-gradient-to-r from-primary to-primary-container px-8 py-8 text-white">
+        <p class="text-sm font-semibold uppercase tracking-[0.25em] opacity-80">Wayfarer</p>
+        <h1 class="mt-3 font-headline text-4xl font-extrabold tracking-tight">订单中台登录</h1>
+        <p class="mt-3 text-sm leading-6 text-white/80">使用系统账号登录后，即可进入订单总览、导入导出、邮箱管理与系统设置页面。</p>
+      </div>
+      <div class="px-8 py-8">
+        <form id="login-form" class="space-y-5" autocomplete="on">
+          <div class="space-y-2">
+            <label for="username" class="text-sm font-semibold text-slate-700">账号</label>
+            <input
+              id="username"
+              name="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              class="w-full rounded-xl border border-outline-variant/40 bg-surface px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+              placeholder="请输入账号"
+              required
+            />
+          </div>
+          <div class="space-y-2">
+            <label for="password" class="text-sm font-semibold text-slate-700">密码</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              class="w-full rounded-xl border border-outline-variant/40 bg-surface px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+              placeholder="请输入密码"
+              required
+            />
+          </div>
+          <p id="login-message" class="hidden rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600"></p>
+          <button id="login-submit" type="submit" class="w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary-container">登录系统</button>
+        </form>
+        <div class="mt-6 rounded-2xl bg-slate-50 px-4 py-4 text-xs leading-6 text-slate-500">
+          <p>默认管理员账号：</p>
+          <p><span class="font-semibold text-slate-700">admin</span> / <span class="font-semibold text-slate-700">admin123456</span></p>
+          <p class="mt-2">首次登录后建议在设置页修改密码。</p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const API_BASE = "http://localhost:8000/api";
+      const AUTH_TOKEN_KEY = "wayfarer-auth-token";
+      const form = document.getElementById("login-form");
+      const submitButton = document.getElementById("login-submit");
+      const message = document.getElementById("login-message");
+
+      const redirectTarget = new URLSearchParams(window.location.search).get("redirect") || "/stitch/dashboard.html";
+      const existingToken = localStorage.getItem(AUTH_TOKEN_KEY);
+      if (existingToken) {
+        fetch(`${API_BASE}/auth/me`, {
+          headers: { Authorization: `Bearer ${existingToken}` },
+        })
+          .then((response) => {
+            if (response.ok) {
+              window.location.replace(redirectTarget);
+            }
+          })
+          .catch(() => {});
+      }
+
+      function showMessage(text) {
+        message.textContent = text;
+        message.classList.remove("hidden");
+      }
+
+      function formatRequestError(messageText, requestId) {
+        if (!requestId) {
+          return messageText;
+        }
+        return `${messageText}\n请求编号: ${requestId}`;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        message.classList.add("hidden");
+        submitButton.disabled = true;
+        submitButton.textContent = "登录中...";
+
+        const formData = new FormData(form);
+        const payload = Object.fromEntries(formData.entries());
+
+        try {
+          const response = await fetch(`${API_BASE}/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const requestId = data.request_id || response.headers.get("X-Request-ID") || "";
+            throw new Error(formatRequestError(data.detail || "登录失败，请检查账号和密码。", requestId));
+          }
+          localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+          window.location.replace(redirectTarget);
+        } catch (error) {
+          showMessage(error instanceof Error ? error.message : "登录失败，请稍后重试。");
+        } finally {
+          submitButton.disabled = false;
+          submitButton.textContent = "登录系统";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

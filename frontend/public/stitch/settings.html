@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html class="light notranslate" lang="en" translate="no">
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <meta content="notranslate" name="google" />
+  <title>Executive Wayfarer | Settings</title>
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem("wayfarer-language");
+        var lang = stored === "zh-Hant" ? "zh-Hant" : stored === "zh-Hans" || stored === "zh" ? "zh-Hans" : "en";
+        document.documentElement.lang = lang;
+
+        var prefRaw = localStorage.getItem("wayfarer-settings-preferences");
+        var pref = prefRaw ? JSON.parse(prefRaw) : {};
+        var themePref = pref && typeof pref.theme === "string" ? pref.theme : "system";
+        var resolved = themePref === "dark"
+          ? "dark"
+          : themePref === "light"
+            ? "light"
+            : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.classList.remove("light", "dark");
+        document.documentElement.classList.add(resolved);
+        document.documentElement.setAttribute("data-theme-preference", themePref);
+      } catch (error) {
+        document.documentElement.lang = "en";
+      }
+      document.documentElement.setAttribute("data-stitch-ready", "false");
+    })();
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <link href="/stitch/stitch-base.css" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-tint": "#255dad",
+            "surface-container-low": "#f3f4f5",
+            "on-primary-fixed-variant": "#00458f",
+            "inverse-surface": "#2e3132",
+            "on-surface": "#191c1d",
+            "surface-container": "#edeeef",
+            "on-primary-container": "#9bbdff",
+            "surface-bright": "#f8f9fa",
+            "inverse-on-surface": "#f0f1f2",
+            "secondary-fixed": "#cbe7f5",
+            "secondary": "#48626e",
+            "surface-container-high": "#e7e8e9",
+            "tertiary-container": "#833301",
+            "error": "#ba1a1a",
+            "on-tertiary": "#ffffff",
+            "on-error-container": "#93000a",
+            "primary-container": "#004a99",
+            "primary-fixed": "#d7e2ff",
+            "tertiary": "#5f2200",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed-dim": "#afcbd8",
+            "outline-variant": "#c2c6d3",
+            "tertiary-fixed-dim": "#ffb694",
+            "on-tertiary-fixed-variant": "#7b2f00",
+            "surface-dim": "#d9dadb",
+            "primary": "#00346f",
+            "surface-container-highest": "#e1e3e4",
+            "inverse-primary": "#abc7ff",
+            "on-secondary-fixed-variant": "#304a55",
+            "on-secondary-fixed": "#021f29",
+            "background": "#f8f9fa",
+            "on-tertiary-fixed": "#351000",
+            "tertiary-fixed": "#ffdbcc",
+            "surface": "#f8f9fa",
+            "outline": "#737783",
+            "on-primary-fixed": "#001b3f",
+            "error-container": "#ffdad6",
+            "on-secondary-container": "#4e6874",
+            "surface-variant": "#e1e3e4",
+            "on-primary": "#ffffff",
+            "on-surface-variant": "#424751",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#abc7ff",
+            "secondary-container": "#cbe7f5",
+            "on-tertiary-container": "#ffa77e",
+            "on-background": "#191c1d"
+          },
+          borderRadius: {
+            DEFAULT: "0.125rem",
+            lg: "0.25rem",
+            xl: "0.5rem",
+            full: "0.75rem"
+          },
+          fontFamily: {
+            headline: ["Manrope", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"],
+            body: ["Manrope", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"],
+            label: ["Manrope", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"]
+          },
+          boxShadow: {
+            "settings-soft": "0 24px 80px rgba(10, 24, 53, 0.10)",
+            "settings-card": "0 14px 40px rgba(12, 28, 60, 0.10)"
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-background font-body text-on-surface antialiased notranslate" translate="no">
+  <div class="pointer-events-none fixed inset-0 overflow-hidden">
+    <div class="absolute inset-y-0 left-[16rem] right-0 bg-[radial-gradient(circle_at_top_left,rgba(37,93,173,0.16),transparent_32%),radial-gradient(circle_at_80%_20%,rgba(255,183,122,0.16),transparent_22%),linear-gradient(180deg,rgba(255,255,255,0.96),rgba(245,247,250,0.98))] dark:bg-[radial-gradient(circle_at_top_left,rgba(96,165,250,0.18),transparent_28%),radial-gradient(circle_at_80%_20%,rgba(251,146,60,0.16),transparent_24%),linear-gradient(180deg,rgba(10,15,24,0.98),rgba(15,21,32,1))]"></div>
+    <div class="absolute inset-y-0 left-[16rem] right-0 opacity-30 [background-image:linear-gradient(to_right,rgba(115,119,131,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(115,119,131,0.10)_1px,transparent_1px)] [background-size:48px_48px]"></div>
+  </div>
+
+  <aside class="stitch-shell-sidenav fixed left-0 top-0 z-50 flex h-screen w-64 flex-col border-r border-white/50 bg-slate-50/72 px-4 py-8 font-body shadow-[16px_0_40px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/78">
+    <div class="stitch-shell-brand">
+      <h1 class="stitch-shell-brand-title text-slate-900 dark:text-white">Wayfarer</h1>
+      <p class="stitch-shell-brand-subtitle">Executive Travel</p>
+    </div>
+    <nav class="stitch-shell-nav-list flex-1">
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="/stitch/dashboard.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">dashboard</span>
+        <span class="stitch-shell-nav-label">Dashboard</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="/stitch/import-export.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">swap_horiz</span>
+        <span class="stitch-shell-nav-label">Order Import</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="/stitch/fulfillment-center.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">inventory_2</span>
+        <span class="stitch-shell-nav-label">Fulfillment Center</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="/stitch/order-stats.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">bar_chart</span>
+        <span class="stitch-shell-nav-label">Order Stats</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="/stitch/email-management.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">mail</span>
+        <span class="stitch-shell-nav-label">Email Management</span>
+      </a>
+      <a aria-current="page" class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="/stitch/settings.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">settings</span>
+        <span class="stitch-shell-nav-label">Settings</span>
+      </a>
+    </nav>
+  </aside>
+
+  <header class="fixed top-0 z-40 ml-64 flex h-20 w-[calc(100%-16rem)] items-center justify-between border-b border-white/50 bg-white/60 px-8 font-body backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/62">
+    <div class="flex min-w-0 flex-1 items-center gap-4">
+      <div class="relative w-full max-w-2xl">
+        <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">search</span>
+        <input data-settings-search class="w-full rounded-full border border-white/60 bg-white/75 py-3 pl-12 pr-5 text-sm text-on-surface shadow-settings-card focus:border-primary/40 focus:ring-2 focus:ring-primary/15 dark:border-slate-700/70 dark:bg-slate-900/80" placeholder="Search settings..." type="search" />
+      </div>
+      <div class="hidden rounded-full border border-primary/15 bg-primary/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-primary lg:block">
+        Settings deck
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <button class="flex h-11 w-11 items-center justify-center rounded-full border border-white/60 bg-white/70 text-slate-600 transition-colors hover:text-primary dark:border-slate-700/70 dark:bg-slate-900/80 dark:text-slate-300">
+        <span class="material-symbols-outlined">notifications</span>
+      </button>
+      <button class="flex h-11 w-11 items-center justify-center rounded-full border border-white/60 bg-white/70 text-slate-600 transition-colors hover:text-primary dark:border-slate-700/70 dark:bg-slate-900/80 dark:text-slate-300">
+        <span class="material-symbols-outlined">help_outline</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="relative ml-64 min-h-screen px-8 pb-12 pt-28">
+    <section class="mb-8 overflow-hidden rounded-[2rem] border border-white/60 bg-white/74 px-7 py-7 shadow-settings-soft backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/72">
+      <div class="grid gap-8 xl:grid-cols-[1.45fr,0.55fr]">
+        <div class="relative overflow-hidden rounded-[1.75rem] border border-primary/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.92),rgba(239,244,255,0.94))] p-7 dark:border-primary/20 dark:bg-[linear-gradient(135deg,rgba(21,29,44,0.92),rgba(10,17,28,0.96))]">
+          <div class="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-primary/10 blur-3xl"></div>
+          <div class="absolute bottom-0 right-0 h-32 w-32 rounded-full bg-orange-300/20 blur-3xl dark:bg-orange-400/10"></div>
+          <div class="relative">
+            <p id="settings-eyebrow" class="text-xs font-semibold uppercase tracking-[0.32em] text-primary/70">Configuration Center</p>
+            <h2 id="settings-page-title" class="mt-4 max-w-3xl font-headline text-4xl font-extrabold leading-tight tracking-[-0.03em] text-primary md:text-5xl">Settings</h2>
+            <p id="settings-page-subtitle" class="mt-4 max-w-3xl text-sm leading-7 text-on-surface-variant">Manage your workspace preferences, account security, and operational configuration.</p>
+            <div class="mt-6 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant">
+              <span class="rounded-full border border-outline-variant/20 bg-surface-container-low px-3 py-2">Workspace</span>
+              <span class="rounded-full border border-outline-variant/20 bg-surface-container-low px-3 py-2">Access</span>
+              <span class="rounded-full border border-outline-variant/20 bg-surface-container-low px-3 py-2">Automation</span>
+            </div>
+          </div>
+        </div>
+        <div class="grid gap-4">
+          <div class="rounded-[1.5rem] border border-white/60 bg-[linear-gradient(180deg,rgba(255,255,255,0.90),rgba(248,250,252,0.95))] p-5 shadow-settings-card dark:border-slate-800/70 dark:bg-[linear-gradient(180deg,rgba(17,24,39,0.94),rgba(9,14,24,0.98))]">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.28em] text-primary/70">Operational pulse</p>
+            <div id="settings-hero-meta" class="mt-4 flex flex-wrap items-center gap-2"></div>
+          </div>
+          <div class="rounded-[1.5rem] border border-white/60 bg-white/82 p-5 shadow-settings-card dark:border-slate-800/70 dark:bg-slate-950/78">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.28em] text-primary/70">Control notes</p>
+            <p class="mt-3 text-sm leading-6 text-on-surface-variant">Settings is now organized as a live operating deck: identity and scope first, then workspace preferences, then controlled admin surfaces.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)]">
+      <aside class="space-y-6 xl:sticky xl:top-28 xl:self-start">
+        <section id="settings-helper-panel" class="scroll-mt-28 overflow-hidden rounded-[1.75rem] border border-white/60 bg-white/78 p-6 shadow-settings-card backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/78"></section>
+      </aside>
+
+      <div class="space-y-6">
+        <section id="settings-overview-panel" class="scroll-mt-28 overflow-hidden rounded-[1.75rem] border border-white/60 bg-white/76 p-6 shadow-settings-card backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/76"></section>
+        <section id="settings-admin-panel" class="scroll-mt-28 overflow-hidden rounded-[1.75rem] border border-white/60 bg-white/76 p-6 shadow-settings-card backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/76"></section>
+        <section id="settings-security-panel" class="scroll-mt-28 overflow-hidden rounded-[1.75rem] border border-white/60 bg-white/78 p-6 shadow-settings-card backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/78"></section>
+        <section id="settings-footer" class="overflow-hidden rounded-[1.75rem] border border-white/60 bg-white/76 p-5 shadow-settings-card backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/76"></section>
+      </div>
+    </div>
+  </main>
+
+  <script src="/stitch/app.js"></script>
+</body>
+</html>

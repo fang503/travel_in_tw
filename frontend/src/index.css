@@ -1,0 +1,78 @@
+:root {
+  --display-font: "Manrope", "Segoe UI", "PingFang SC", sans-serif;
+  --body-font: "Inter", "Segoe UI", "PingFang SC", sans-serif;
+  --background: #f8f9fa;
+  --surface-layer: #f3f4f5;
+  --surface-strong: #e7e8e9;
+  --surface-lowest: #ffffff;
+  --surface-control: #e1e3e4;
+  --text-strong: #191c1d;
+  --text-soft: #424751;
+  --primary: #00346f;
+  --primary-container: #004a99;
+  --on-primary: #ffffff;
+  --tertiary-container: #833301;
+  --on-tertiary-container: #ffa77e;
+  --outline-soft: rgba(194, 198, 211, 0.15);
+  --alert: #ba1a1a;
+  color: var(--text-soft);
+  background: var(--background);
+  font-family: var(--body-font);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background:
+    radial-gradient(circle at top left, rgba(0, 74, 153, 0.08), transparent 24%),
+    radial-gradient(circle at 85% 10%, rgba(72, 98, 110, 0.1), transparent 18%),
+    linear-gradient(180deg, #f8f9fa 0%, #eef1f4 100%);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+strong {
+  color: var(--text-strong);
+}
+
+h1,
+h2 {
+  font-family: var(--display-font);
+  letter-spacing: -0.04em;
+}
+
+h1 {
+  font-size: clamp(2.5rem, 5vw, 4.9rem);
+  line-height: 0.96;
+}
+
+h2 {
+  font-size: clamp(1.2rem, 2vw, 2rem);
+  line-height: 1.05;
+}
+
+p {
+  margin: 0;
+  line-height: 1.65;
+}
+
+a {
+  color: inherit;
+}

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Executive Wayfarer | Settings</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<!-- Icons -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-tint": "#255dad",
+                        "surface-container-low": "#f3f4f5",
+                        "on-primary-fixed-variant": "#00458f",
+                        "inverse-surface": "#2e3132",
+                        "on-surface": "#191c1d",
+                        "surface-container": "#edeeef",
+                        "on-primary-container": "#9bbdff",
+                        "surface-bright": "#f8f9fa",
+                        "inverse-on-surface": "#f0f1f2",
+                        "secondary-fixed": "#cbe7f5",
+                        "secondary": "#48626e",
+                        "surface-container-high": "#e7e8e9",
+                        "tertiary-container": "#833301",
+                        "error": "#ba1a1a",
+                        "on-tertiary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "primary-container": "#004a99",
+                        "primary-fixed": "#d7e2ff",
+                        "tertiary": "#5f2200",
+                        "on-secondary": "#ffffff",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-fixed-dim": "#afcbd8",
+                        "outline-variant": "#c2c6d3",
+                        "tertiary-fixed-dim": "#ffb694",
+                        "on-tertiary-fixed-variant": "#7b2f00",
+                        "surface-dim": "#d9dadb",
+                        "primary": "#00346f",
+                        "surface-container-highest": "#e1e3e4",
+                        "inverse-primary": "#abc7ff",
+                        "on-secondary-fixed-variant": "#304a55",
+                        "on-secondary-fixed": "#021f29",
+                        "background": "#f8f9fa",
+                        "on-tertiary-fixed": "#351000",
+                        "tertiary-fixed": "#ffdbcc",
+                        "surface": "#f8f9fa",
+                        "outline": "#737783",
+                        "on-primary-fixed": "#001b3f",
+                        "error-container": "#ffdad6",
+                        "on-secondary-container": "#4e6874",
+                        "surface-variant": "#e1e3e4",
+                        "on-primary": "#ffffff",
+                        "on-surface-variant": "#424751",
+                        "on-error": "#ffffff",
+                        "primary-fixed-dim": "#abc7ff",
+                        "secondary-container": "#cbe7f5",
+                        "on-tertiary-container": "#ffa77e",
+                        "on-background": "#191c1d"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "fontFamily": {
+                        "headline": ["Manrope", "sans-serif"],
+                        "body": ["Inter", "sans-serif"],
+                        "label": ["Inter", "sans-serif"]
+                    }
+                },
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-nav {
+            background: rgba(248, 249, 250, 0.7);
+            backdrop-filter: blur(24px);
+        }
+    </style>
+</head>
+<body class="bg-surface font-body text-on-surface antialiased">
+<!-- SideNavBar Shell -->
+<nav class="flex flex-col fixed left-0 top-0 h-full py-8 px-4 bg-slate-50/70 dark:bg-slate-900/70 backdrop-blur-xl h-screen w-64 border-r-0 font-manrope antialiased z-50">
+<div class="mb-12 px-2">
+<h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Wayfarer</h1>
+<p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">Executive Travel</p>
+</div>
+<div class="flex flex-col space-y-2 flex-grow">
+<!-- Dashboard -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-md transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 scale-95 duration-150 ease-in-out text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100" href="/stitch/dashboard.html">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="text-sm font-medium">Dashboard</span>
+</a>
+<!-- Import/Export -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-md transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 scale-95 duration-150 ease-in-out text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100" href="/stitch/import-export.html">
+<span class="material-symbols-outlined" data-icon="swap_horiz">swap_horiz</span>
+<span class="text-sm font-medium">Import/Export</span>
+</a>
+<!-- Settings (Active) -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-md transition-colors duration-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 scale-95 duration-150 ease-in-out text-[#004A99] dark:text-blue-400 font-semibold border-r-2 border-[#004A99]" href="/stitch/settings.html">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="text-sm font-medium">Settings</span>
+</a>
+</div>
+<div class="mt-auto px-2">
+<div class="flex items-center gap-3 p-2 bg-slate-100 dark:bg-slate-800 rounded-lg">
+<img alt="User Profile" class="w-10 h-10 rounded-full object-cover" data-alt="professional headshot of a senior executive male with a kind expression and silver hair in a minimalist studio setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDzL3S20GaejOMpjJ-RrVBjAzzvW2woURErVnHOYNfqsFNNjLRw8G9YbkOjAhVAj2trghAjE0LZpmIBimqZ65Eyp_v21O-ec_ggWcwvjk1XX4_AITY5C4upxTmCTOg9wzjZKCdcNa4hh2bZMFEr42M_bnRY7C_IuaUmDiRmZQWTDb8VN8RUsWMPIHM3RrvXOSM2cjic-aCENm3YI7YKzE3kzRKR7Zzv-ZoxSBznUF8xnCbD6LUC4HNUmBId8jgLenZhSOU4P_B01J8"/>
+<div class="overflow-hidden">
+<p class="text-xs font-bold truncate">Julian Vance</p>
+<p class="text-[10px] text-slate-500 truncate">VP of Logistics</p>
+</div>
+</div>
+</div>
+</nav>
+<!-- TopNavBar Shell -->
+<header class="flex justify-between items-center h-16 ml-64 px-8 w-[calc(100%-16rem)] bg-white/70 dark:bg-slate-950/70 backdrop-blur-xl docked full-width top-0 z-40 fixed">
+<div class="flex items-center gap-4">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline" data-icon="search">search</span>
+<input class="bg-surface-container-highest border-none rounded-md pl-10 pr-4 py-2 text-sm w-64 focus:ring-2 focus:ring-primary/20 focus:bg-surface-container-lowest transition-all" placeholder="Search preferences..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<button class="material-symbols-outlined text-slate-600 dark:text-slate-400 hover:text-[#004A99] transition-all opacity-80 hover:opacity-100" data-icon="notifications">notifications</button>
+<button class="material-symbols-outlined text-slate-600 dark:text-slate-400 hover:text-[#004A99] transition-all opacity-80 hover:opacity-100" data-icon="help_outline">help_outline</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="ml-64 pt-24 pb-12 px-8 min-h-screen">
+<!-- Header Section -->
+<div class="w-full max-w-none mb-10">
+<h2 class="font-headline text-4xl font-extrabold tracking-tight text-primary mb-2">Settings</h2>
+<p class="text-on-surface-variant font-medium">Manage your personal profile and application experience.</p>
+</div>
+<!-- Bento Grid Layout -->
+<div class="w-full max-w-none grid grid-cols-12 gap-6">
+<!-- Profile Card (Primary Focus) -->
+<section class="col-span-12 lg:col-span-8 bg-surface-container-lowest rounded-xl p-8 transition-all">
+<div class="flex flex-col md:flex-row gap-8 items-start">
+<div class="relative group">
+<img alt="User Profile" class="w-32 h-32 rounded-xl object-cover ring-4 ring-surface-container-low" data-alt="professional headshot of a senior executive male with a kind expression and silver hair in a minimalist studio setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAfEXVdiXyMEAuQJ6ahJ9wfaVWbfIcRD2MXDW80y9YxgzuHuaNz9BcuU1PB2Sti6Aco8z9BiEOb_quWh78PuDxsrLR_I3udeeRkIAKPT_QgwH3DvZS066hHct7GF_sSujxU7k1na89tnJO0u5AHJYxfE5OQPzU9wj9X5N36gOypj3FTIt3MsTYPPD_GRKjy7Ts9RBla9o48bmxWq3aNBtokCJzq308973EV1WksbrP6_aadFbqIW2LE89oowbOCzB-mda53a5yFwns"/>
+<button class="absolute -bottom-2 -right-2 bg-primary text-on-primary p-2 rounded-lg shadow-lg">
+<span class="material-symbols-outlined text-sm" data-icon="edit">edit</span>
+</button>
+</div>
+<div class="flex-grow space-y-6">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div class="space-y-1">
+<label class="text-[10px] uppercase tracking-wider font-bold text-outline">Full Name</label>
+<p class="text-lg font-semibold text-on-surface">Julian Vance</p>
+</div>
+<div class="space-y-1">
+<label class="text-[10px] uppercase tracking-wider font-bold text-outline">Email Address</label>
+<p class="text-lg font-semibold text-on-surface">j.vance@wayfarer.exec</p>
+</div>
+<div class="space-y-1">
+<label class="text-[10px] uppercase tracking-wider font-bold text-outline">Role</label>
+<div class="flex items-center gap-2">
+<span class="bg-secondary-container text-on-secondary-container px-3 py-1 rounded-md text-xs font-bold">VP of Logistics</span>
+</div>
+</div>
+<div class="space-y-1">
+<label class="text-[10px] uppercase tracking-wider font-bold text-outline">Department</label>
+<p class="text-lg font-semibold text-on-surface">Executive Operations</p>
+</div>
+</div>
+<div class="pt-6 border-t border-outline-variant/15">
+<button class="px-6 py-2 bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-md font-semibold text-sm hover:opacity-90 transition-opacity">
+                                Update Profile
+                            </button>
+</div>
+</div>
+</div>
+</section>
+<!-- Notification Preferences (Side Module) -->
+<section class="col-span-12 lg:col-span-4 bg-surface-container-low rounded-xl p-6 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-3 mb-6">
+<span class="material-symbols-outlined text-primary" data-icon="notifications_active">notifications_active</span>
+<h3 class="font-headline text-lg font-bold">Notifications</h3>
+</div>
+<div class="space-y-4">
+<div class="flex items-center justify-between">
+<span class="text-sm font-medium">Flight Status Updates</span>
+<div class="w-10 h-5 bg-primary rounded-full relative cursor-pointer">
+<div class="absolute right-1 top-1 w-3 h-3 bg-white rounded-full"></div>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-sm font-medium">Expense Approvals</span>
+<div class="w-10 h-5 bg-primary rounded-full relative cursor-pointer">
+<div class="absolute right-1 top-1 w-3 h-3 bg-white rounded-full"></div>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-sm font-medium">Travel Reminders</span>
+<div class="w-10 h-5 bg-outline-variant/50 rounded-full relative cursor-pointer">
+<div class="absolute left-1 top-1 w-3 h-3 bg-white rounded-full"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-8">
+<p class="text-xs text-on-surface-variant italic">Managed via Enterprise Relay Protocol</p>
+</div>
+</section>
+<!-- Application Preferences (Large Module) -->
+<section class="col-span-12 lg:col-span-7 bg-surface-container-lowest rounded-xl p-8">
+<div class="flex items-center gap-3 mb-8">
+<span class="material-symbols-outlined text-primary" data-icon="tune">tune</span>
+<h3 class="font-headline text-xl font-bold text-on-surface">Application Preferences</h3>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+<div class="space-y-4">
+<label class="text-[10px] uppercase tracking-wider font-bold text-outline">Interface Theme</label>
+<div class="grid grid-cols-3 gap-2">
+<button class="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-primary bg-surface-container-low transition-all">
+<span class="material-symbols-outlined" data-icon="light_mode">light_mode</span>
+<span class="text-[10px] font-bold">Light</span>
+</button>
+<button class="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-transparent bg-surface-container-high hover:bg-outline-variant/20 transition-all">
+<span class="material-symbols-outlined" data-icon="dark_mode">dark_mode</span>
+<span class="text-[10px] font-bold">Dark</span>
+</button>
+<button class="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-transparent bg-surface-container-high hover:bg-outline-variant/20 transition-all">
+<span class="material-symbols-outlined" data-icon="desktop_windows">desktop_windows</span>
+<span class="text-[10px] font-bold">System</span>
+</button>
+</div>
+</div>
+<div class="space-y-4">
+<label class="text-[10px] uppercase tracking-wider font-bold text-outline">Default Export Format</label>
+<div class="space-y-2">
+<select class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20">
+<option>PDF - Executive Report</option>
+<option>XLSX - Financial Data</option>
+<option>JSON - Raw Manifest</option>
+</select>
+<p class="text-[11px] text-on-surface-variant">Exports are generated with the Wayfarer watermark by default.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Account Security (Side Module) -->
+<section class="col-span-12 lg:col-span-5 bg-surface-container-highest rounded-xl p-8 flex flex-col">
+<div class="flex items-center gap-3 mb-6">
+<span class="material-symbols-outlined text-primary" data-icon="security">security</span>
+<h3 class="font-headline text-lg font-bold">Account Security</h3>
+</div>
+<div class="space-y-6">
+<div class="flex items-center justify-between p-4 bg-surface-container-lowest rounded-lg">
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="key">key</span>
+<div>
+<p class="text-sm font-semibold">Change Password</p>
+<p class="text-[11px] text-on-surface-variant">Last changed 42 days ago</p>
+</div>
+</div>
+<button class="text-primary font-bold text-sm hover:underline">Update</button>
+</div>
+<div class="flex items-center justify-between p-4 bg-surface-container-lowest rounded-lg">
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="vibration">vibration</span>
+<div>
+<p class="text-sm font-semibold">Two-Factor Auth</p>
+<p class="text-[11px] text-on-surface-variant">Active via Wayfarer Mobile</p>
+</div>
+</div>
+<span class="bg-tertiary-container text-on-tertiary-container px-2 py-1 rounded text-[10px] font-bold">ENABLED</span>
+</div>
+</div>
+<div class="mt-auto pt-6">
+<button class="w-full py-2 bg-transparent text-error border border-error/20 rounded-md font-bold text-sm hover:bg-error/5 transition-colors">
+                        Deactivate Account
+                    </button>
+</div>
+</section>
+</div>
+<!-- System Status Footer -->
+<div class="w-full max-w-none mt-12 flex justify-between items-center px-4">
+<div class="flex items-center gap-2 text-on-surface-variant">
+<span class="w-2 h-2 bg-tertiary-container rounded-full animate-pulse"></span>
+<span class="text-[11px] font-bold tracking-wider uppercase">System Stable: v4.8.2</span>
+</div>
+<div class="text-[11px] text-outline font-medium">
+                Last login from London, UK (89.12.110.4)
+            </div>
+</div>
+</main>
+
+</body></html>

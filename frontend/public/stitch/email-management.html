@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html class="light notranslate" lang="en" translate="no">
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <meta content="notranslate" name="google" />
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem("wayfarer-language");
+        var lang = stored === "zh-Hant" ? "zh-Hant" : stored === "zh-Hans" || stored === "zh" ? "zh-Hans" : "en";
+        document.documentElement.lang = lang;
+      } catch (error) {
+        document.documentElement.lang = "en";
+      }
+      document.documentElement.setAttribute("data-stitch-ready", "false");
+    })();
+  </script>
+  <title>Executive Wayfarer | Email Management</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <link href="/stitch/stitch-base.css" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-tint": "#255dad",
+            "surface-container-low": "#f3f4f5",
+            "on-primary-fixed-variant": "#00458f",
+            "inverse-surface": "#2e3132",
+            "on-surface": "#191c1d",
+            "surface-container": "#edeeef",
+            "on-primary-container": "#9bbdff",
+            "surface-bright": "#f8f9fa",
+            "inverse-on-surface": "#f0f1f2",
+            "secondary-fixed": "#cbe7f5",
+            "secondary": "#48626e",
+            "surface-container-high": "#e7e8e9",
+            "tertiary-container": "#833301",
+            "error": "#ba1a1a",
+            "on-tertiary": "#ffffff",
+            "on-error-container": "#93000a",
+            "primary-container": "#004a99",
+            "primary-fixed": "#d7e2ff",
+            "tertiary": "#5f2200",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed-dim": "#afcbd8",
+            "outline-variant": "#c2c6d3",
+            "tertiary-fixed-dim": "#ffb694",
+            "on-tertiary-fixed-variant": "#7b2f00",
+            "surface-dim": "#d9dadb",
+            "primary": "#00346f",
+            "surface-container-highest": "#e1e3e4",
+            "inverse-primary": "#abc7ff",
+            "on-secondary-fixed-variant": "#304a55",
+            "on-secondary-fixed": "#021f29",
+            "background": "#f8f9fa",
+            "on-tertiary-fixed": "#351000",
+            "tertiary-fixed": "#ffdbcc",
+            "surface": "#f8f9fa",
+            "outline": "#737783",
+            "on-primary-fixed": "#001b3f",
+            "error-container": "#ffdad6",
+            "on-secondary-container": "#4e6874",
+            "surface-variant": "#e1e3e4",
+            "on-primary": "#ffffff",
+            "on-surface-variant": "#424751",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#abc7ff",
+            "secondary-container": "#cbe7f5",
+            "on-tertiary-container": "#ffa77e",
+            "on-background": "#191c1d"
+          },
+          borderRadius: {
+            DEFAULT: "0.125rem",
+            lg: "0.25rem",
+            xl: "0.5rem",
+            full: "0.75rem"
+          },
+          fontFamily: {
+            headline: ["Manrope", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"],
+            body: ["Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"],
+            label: ["Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-background font-body text-on-surface antialiased notranslate" translate="no">
+  <aside class="stitch-shell-sidenav fixed left-0 top-0 z-50 flex h-screen w-64 flex-col bg-slate-50/70 px-4 py-8 font-manrope backdrop-blur-xl">
+    <div class="stitch-shell-brand">
+      <h1 class="stitch-shell-brand-title text-slate-900">Wayfarer</h1>
+      <p class="stitch-shell-brand-subtitle">Executive Travel</p>
+    </div>
+    <nav class="stitch-shell-nav-list flex-1">
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/dashboard.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">dashboard</span>
+        <span class="stitch-shell-nav-label">Dashboard</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/import-export.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">swap_horiz</span>
+        <span class="stitch-shell-nav-label">Order Import</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/fulfillment-center.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">inventory_2</span>
+        <span class="stitch-shell-nav-label">Fulfillment Center</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/order-stats.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">bar_chart</span>
+        <span class="stitch-shell-nav-label">Order Stats</span>
+      </a>
+      <a aria-current="page" class="stitch-shell-nav-link" href="/stitch/email-management.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">mail</span>
+        <span class="stitch-shell-nav-label">Email Management</span>
+      </a>
+      <a class="stitch-shell-nav-link transition-colors duration-200 hover:bg-slate-200/50 hover:text-slate-900" href="/stitch/settings.html">
+        <span class="stitch-shell-nav-icon material-symbols-outlined">settings</span>
+        <span class="stitch-shell-nav-label">Settings</span>
+      </a>
+    </nav>
+  </aside>
+
+  <header class="fixed top-0 z-40 ml-64 flex h-16 w-[calc(100%-16rem)] items-center justify-between bg-white/70 px-8 font-manrope backdrop-blur-xl">
+    <div class="flex items-center gap-4">
+      <span class="font-headline text-lg font-bold text-[#004A99]">Executive Wayfarer</span>
+    </div>
+    <div class="flex items-center gap-6">
+      <div class="relative w-72">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">search</span>
+        <input class="w-full rounded-lg bg-surface-container-highest py-2 pl-10 pr-4 text-sm focus:ring-2 focus:ring-primary/20" type="search" name="q" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-email-search-input data-email-search-placeholder placeholder="Search emails..." />
+      </div>
+      <button class="text-slate-500 transition-colors hover:text-primary"><span class="material-symbols-outlined">notifications</span></button>
+      <button class="text-slate-500 transition-colors hover:text-primary"><span class="material-symbols-outlined">help_outline</span></button>
+    </div>
+  </header>
+
+  <main class="ml-64 min-h-screen px-8 pb-12 pt-24">
+    <section class="mb-6 flex items-end justify-between gap-6">
+      <div class="max-w-3xl">
+        <h2 class="mb-2 text-3xl font-extrabold tracking-tight text-primary" data-email-title>Email Management</h2>
+        <p class="text-sm text-slate-500" data-email-subtitle>Monitor platform emails, manage events, and send travel reminders.</p>
+      </div>
+    </section>
+
+    <section class="mb-6">
+      <div class="flex gap-2 border-b border-outline-variant/20" data-email-tabs>
+        <button class="email-tab-btn px-6 py-3 text-sm font-bold transition-colors border-b-2 border-primary text-primary" data-tab="inbox" data-email-tab="inbox">Inbox</button>
+        <button class="email-tab-btn px-6 py-3 text-sm font-bold transition-colors border-b-2 border-transparent text-slate-500 hover:text-primary" data-tab="events" data-email-tab="events">Email Events</button>
+        <button class="email-tab-btn px-6 py-3 text-sm font-bold transition-colors border-b-2 border-transparent text-slate-500 hover:text-primary" data-tab="outbox" data-email-tab="outbox">Outbox</button>
+        <button class="email-tab-btn px-6 py-3 text-sm font-bold transition-colors border-b-2 border-transparent text-slate-500 hover:text-primary" data-tab="settings" data-email-tab="settings">Email Settings</button>
+      </div>
+    </section>
+
+    <section data-tab-content="inbox">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-4" data-email-filter-panel="inbox">
+        <div class="flex flex-wrap items-center gap-3" data-email-filter-grid="inbox">
+          <select id="email-account-filter" class="rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20">
+            <option value="">All Accounts</option>
+          </select>
+          <select id="email-platform-filter" class="rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20">
+            <option value="">All Platforms</option>
+            <option value="kkday">KKday</option>
+            <option value="klook">Klook</option>
+          </select>
+          <select id="email-status-filter" class="rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20">
+            <option value="">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="processed">Processed</option>
+            <option value="failed">Failed</option>
+          </select>
+          <div class="flex items-center gap-2 rounded-lg bg-surface-container-high px-3 py-2 text-sm" data-email-filter-page-size="inbox">
+            <span class="text-slate-500" data-email-page-size-label>Per Page</span>
+            <select id="email-page-size" class="border-none bg-transparent py-0 pl-0 pr-6 text-sm focus:ring-0">
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+          </div>
+        </div>
+        <div data-email-filter-actions="inbox">
+          <button id="email-sync-btn" class="flex items-center gap-2 rounded-md bg-gradient-to-r from-primary to-primary-container px-5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20">
+            <span class="material-symbols-outlined text-sm">sync</span>
+            <span data-email-sync-label>Sync Now</span>
+          </button>
+        </div>
+      </div>
+      <div class="rounded-xl border border-outline-variant/10 bg-surface-container-lowest shadow-sm">
+        <table class="w-full text-left font-body">
+          <thead class="border-b border-outline-variant/15 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <tr>
+              <th class="px-6 py-4" data-email-heading="emailMessageId">Email ID</th>
+              <th class="px-6 py-4" data-email-heading="receivedAt">Received At</th>
+              <th class="px-6 py-4" data-email-heading="from">From</th>
+              <th class="px-6 py-4" data-email-heading="subject">Subject</th>
+              <th class="px-6 py-4" data-email-heading="platform">Platform</th>
+              <th class="px-6 py-4" data-email-heading="status">Status</th>
+            </tr>
+          </thead>
+          <tbody id="email-inbox-body" class="text-sm"></tbody>
+        </table>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant/10 bg-surface-container-lowest px-4 py-3 shadow-sm">
+        <p id="email-page-summary" class="text-sm text-slate-500"></p>
+        <div class="flex items-center gap-2">
+          <button id="email-prev-page" class="rounded-lg border border-outline-variant/20 px-3 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high">Previous</button>
+          <span id="email-pagination-indicator" class="min-w-24 text-center text-sm text-slate-500"></span>
+          <button id="email-next-page" class="rounded-lg border border-outline-variant/20 px-3 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section data-tab-content="events" class="hidden">
+      <div class="mb-4 flex flex-wrap items-center gap-3" data-email-filter-panel="events">
+        <div class="flex flex-wrap items-center gap-3" data-email-filter-grid="events">
+        <select id="event-type-filter" class="rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20">
+          <option value="">All Event Types</option>
+          <option value="order_change">Order Change</option>
+          <option value="cancellation">Cancellation</option>
+          <option value="supplement">Supplement</option>
+          <option value="confirmation">Confirmation</option>
+          <option value="reminder">Reminder</option>
+          <option value="other">Other</option>
+        </select>
+        <select id="event-status-filter" class="rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20">
+          <option value="">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="auto_applied">Auto Applied</option>
+          <option value="manual_review">Manual Review</option>
+          <option value="rejected">Rejected</option>
+        </select>
+        <div class="flex items-center gap-2 rounded-lg bg-surface-container-high px-3 py-2 text-sm" data-email-filter-page-size="events">
+          <span class="text-slate-500" data-email-event-page-size-label>Per Page</span>
+          <select id="event-page-size" class="border-none bg-transparent py-0 pl-0 pr-6 text-sm focus:ring-0">
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+        </div>
+      </div>
+      <div class="rounded-xl border border-outline-variant/10 bg-surface-container-lowest shadow-sm">
+        <table class="w-full text-left font-body">
+          <thead class="border-b border-outline-variant/15 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <tr>
+              <th class="px-6 py-4" data-email-heading="emailMessageId">Email ID</th>
+              <th class="px-6 py-4" data-email-heading="eventType">Event Type</th>
+              <th class="px-6 py-4" data-email-heading="orderId">Order ID</th>
+              <th class="px-6 py-4" data-email-heading="platform">Platform</th>
+              <th class="px-6 py-4" data-email-heading="confidence">Confidence</th>
+              <th class="px-6 py-4" data-email-heading="status">Status</th>
+              <th class="px-6 py-4" data-email-heading="summary">Summary</th>
+              <th class="px-6 py-4" data-email-heading="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="email-events-body" class="text-sm"></tbody>
+        </table>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant/10 bg-surface-container-lowest px-4 py-3 shadow-sm">
+        <p id="event-page-summary" class="text-sm text-slate-500"></p>
+        <div class="flex items-center gap-2">
+          <button id="event-prev-page" class="rounded-lg border border-outline-variant/20 px-3 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high">Previous</button>
+          <span id="event-pagination-indicator" class="min-w-24 text-center text-sm text-slate-500"></span>
+          <button id="event-next-page" class="rounded-lg border border-outline-variant/20 px-3 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section data-tab-content="outbox" class="hidden">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-4" data-email-filter-panel="outbox">
+        <div class="flex flex-wrap items-center gap-3" data-email-filter-grid="outbox">
+          <select id="outbox-account-filter" class="rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20">
+            <option value="">All Accounts</option>
+          </select>
+          <select id="outbox-type-filter" class="rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20">
+            <option value="">All Types</option>
+            <option value="travel_reminder">Travel Reminder</option>
+            <option value="confirmation_request">Confirmation Request</option>
+            <option value="custom">Custom</option>
+            <option value="mailbox_sent">Mailbox Sent</option>
+          </select>
+          <select id="outbox-status-filter" class="rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20">
+            <option value="">All Status</option>
+            <option value="draft">Draft</option>
+            <option value="queued">Queued</option>
+            <option value="sent">Sent</option>
+            <option value="failed">Failed</option>
+          </select>
+          <div class="flex items-center gap-2 rounded-lg bg-surface-container-high px-3 py-2 text-sm" data-email-filter-page-size="outbox">
+            <span class="text-slate-500" data-email-outbox-page-size-label>Per Page</span>
+            <select id="outbox-page-size" class="border-none bg-transparent py-0 pl-0 pr-6 text-sm focus:ring-0">
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2" data-email-filter-actions="outbox">
+          <button id="outbox-sync-btn" class="flex items-center gap-2 rounded-md border border-primary/20 bg-surface-container-lowest px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high">
+            <span class="material-symbols-outlined text-sm">cloud_sync</span>
+            <span data-email-sync-sent>Sync Sent Mail</span>
+          </button>
+          <button id="generate-reminders-btn" class="flex items-center gap-2 rounded-md border border-primary/20 bg-surface-container-lowest px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high">
+            <span class="material-symbols-outlined text-sm">notifications_active</span>
+            <span data-email-generate-reminders>Generate Reminders</span>
+          </button>
+          <button id="compose-email-btn" class="flex items-center gap-2 rounded-md bg-gradient-to-r from-primary to-primary-container px-5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20">
+            <span class="material-symbols-outlined text-sm">edit</span>
+            <span data-email-compose>Compose</span>
+          </button>
+        </div>
+      </div>
+      <div class="rounded-xl border border-outline-variant/10 bg-surface-container-lowest shadow-sm">
+        <table class="w-full text-left font-body">
+          <thead class="border-b border-outline-variant/15 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <tr>
+              <th class="px-6 py-4" data-email-heading="sentAt">Sent At</th>
+              <th class="px-6 py-4" data-email-heading="to">To</th>
+              <th class="px-6 py-4" data-email-heading="subject">Subject</th>
+              <th class="px-6 py-4" data-email-heading="type">Type</th>
+              <th class="px-6 py-4" data-email-heading="status">Status</th>
+              <th class="px-6 py-4" data-email-heading="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="email-outbox-body" class="text-sm"></tbody>
+        </table>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant/10 bg-surface-container-lowest px-4 py-3 shadow-sm">
+        <p id="outbox-page-summary" class="text-sm text-slate-500"></p>
+        <div class="flex items-center gap-2">
+          <button id="outbox-prev-page" class="rounded-lg border border-outline-variant/20 px-3 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high">Previous</button>
+          <span id="outbox-pagination-indicator" class="min-w-24 text-center text-sm text-slate-500"></span>
+          <button id="outbox-next-page" class="rounded-lg border border-outline-variant/20 px-3 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section data-tab-content="settings" class="hidden">
+      <div class="mb-6">
+        <div class="mb-4 flex items-center justify-between">
+          <h3 class="text-xl font-headline font-bold text-primary" data-email-accounts-title>Email Accounts</h3>
+          <button id="add-email-account-btn" class="flex items-center gap-2 rounded-md bg-gradient-to-r from-primary to-primary-container px-5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20">
+            <span class="material-symbols-outlined text-sm">add</span>
+            <span data-email-add-account>Add Account</span>
+          </button>
+        </div>
+        <div id="email-accounts-list" class="space-y-3"></div>
+      </div>
+
+      <div id="email-account-form" class="hidden rounded-xl border border-outline-variant/10 bg-surface-container-lowest p-6 shadow-sm">
+        <h4 class="mb-4 text-lg font-headline font-bold text-primary" id="account-form-title" data-email-add-email-account>Add Email Account</h4>
+        <div class="grid grid-cols-2 gap-4">
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="emailAddress">Email Address</span>
+            <input id="account-email" type="email" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" placeholder="business@gmail.com" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="displayName">Display Name</span>
+            <input id="account-display-name" type="text" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" placeholder="KKday Business" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="imapHost">IMAP Host</span>
+            <input id="account-imap-host" type="text" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" value="imap.gmail.com" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="imapPort">IMAP Port</span>
+            <input id="account-imap-port" type="number" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" value="993" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="imapUsername">IMAP Username</span>
+            <input id="account-imap-username" type="text" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="imapPassword">IMAP Password (App Password)</span>
+            <input id="account-imap-password" type="password" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="smtpHost">SMTP Host</span>
+            <input id="account-smtp-host" type="text" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" value="smtp.gmail.com" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="smtpPort">SMTP Port</span>
+            <input id="account-smtp-port" type="number" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" value="587" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="smtpUsername">SMTP Username</span>
+            <input id="account-smtp-username" type="text" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="smtpPassword">SMTP Password (App Password)</span>
+            <input id="account-smtp-password" type="password" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" />
+          </label>
+          <label class="space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500" data-email-label="syncInterval">Sync Interval (minutes)</span>
+            <input id="account-sync-interval" type="number" class="w-full rounded-lg bg-surface-container-high py-2 px-3 text-sm focus:ring-2 focus:ring-primary/20" value="30" />
+          </label>
+          <label class="flex items-center gap-2 pt-6">
+            <input id="account-sync-enabled" type="checkbox" checked class="rounded border-slate-300 text-primary focus:ring-primary" />
+            <span class="text-sm font-medium text-on-surface" data-email-label="enableSync">Enable Sync</span>
+          </label>
+        </div>
+        <div class="mt-6 flex items-center gap-3">
+          <button id="account-test-btn" data-email-test-connection class="rounded-lg border border-primary/20 px-5 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high">Test Connection</button>
+          <button id="account-save-btn" data-email-save-account class="rounded-lg bg-gradient-to-r from-primary to-primary-container px-5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20">Save Account</button>
+          <button id="account-cancel-btn" data-email-cancel class="rounded-lg border border-outline-variant/20 px-5 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high">Cancel</button>
+        </div>
+        <div id="account-test-result" class="mt-4 hidden rounded-lg p-3 text-sm"></div>
+      </div>
+    </section>
+  </main>
+  <div id="email-detail-panel" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/45 px-4 py-6 backdrop-blur-sm">
+    <button type="button" data-email-detail-backdrop class="absolute inset-0 cursor-default"></button>
+    <div class="relative z-10 flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-outline-variant/10 bg-surface-container-lowest shadow-2xl shadow-slate-950/20">
+      <div class="flex items-start justify-between gap-4 border-b border-outline-variant/10 px-6 py-5">
+        <div class="space-y-3">
+          <h3 id="email-detail-subject" class="text-xl font-headline font-bold text-primary"></h3>
+          <div class="flex flex-wrap gap-6 text-xs text-slate-500">
+            <span data-email-detail-label="from">From: <strong id="email-detail-from"></strong></span>
+            <span data-email-detail-label="received">Received: <strong id="email-detail-date"></strong></span>
+            <span data-email-detail-label="platform">Platform: <strong id="email-detail-platform"></strong></span>
+          </div>
+        </div>
+        <button id="email-detail-close" class="rounded-full p-2 text-slate-400 transition-colors hover:bg-surface-container-high hover:text-slate-600">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-auto px-6 py-5">
+        <div id="email-detail-body" class="whitespace-pre-wrap text-sm leading-7 text-on-surface"></div>
+      </div>
+    </div>
+  </div>
+  <script src="/stitch/app.js"></script>
+</body>
+</html>
