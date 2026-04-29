@@ -6291,6 +6291,101 @@ async function hydrateOrderStats() {
       sessionRevokeFailed: ui.sessionRevokeFailed || "Failed to revoke session.",
       sessionNone: ui.sessionNone || "No active sessions.",
     });
+    Object.assign(ui, {
+      permissionDescriptions: ui.permissionDescriptions || (currentLanguage === "en"
+        ? {
+            "ai_preprocess.manage": "Can configure AI import preprocessing providers, models, and runtime options.",
+            "dashboard.view": "Can view the operating dashboard and high-level order signals.",
+            "email.manage": "Can manage mailbox synchronization, review events, and outbox work.",
+            "fulfillment.view": "Can open fulfillment queues and review handling status.",
+            "imports.manage": "Can upload import files and manage preprocessing batches.",
+            "orders.export": "Can export order data from visible accounts.",
+            "orders.view": "Can read order records within the current account scope.",
+            "platform_accounts.manage": "Can create, update, and remove platform accounts.",
+            "platform_accounts.read": "Can inspect platform account configuration and sync boundaries.",
+            "settings.view": "Can open settings and review the current access scope.",
+            "stats.view": "Can view order statistics and change history.",
+            "users.manage": "Can manage users, roles, and account assignments.",
+          }
+        : currentLanguage === "zh-Hant"
+          ? {
+              "ai_preprocess.manage": "\u53ef\u8abf\u6574 AI \u532f\u5165\u9810\u8655\u7406\u7684\u670d\u52d9\u5546\u3001\u6a21\u578b\u548c\u57f7\u884c\u9078\u9805\u3002",
+              "dashboard.view": "\u53ef\u67e5\u770b\u71df\u904b\u5100\u8868\u677f\u8207\u8a02\u55ae\u6982\u6cc1\u3002",
+              "email.manage": "\u53ef\u7ba1\u7406\u90f5\u7bb1\u540c\u6b65\u3001\u4e8b\u4ef6\u5be9\u95b1\u8207\u5bc4\u4ef6\u5de5\u4f5c\u3002",
+              "fulfillment.view": "\u53ef\u958b\u555f\u5c65\u7d04\u8655\u7406\u4f47\u5217\u4e26\u67e5\u770b\u8655\u7406\u72c0\u614b\u3002",
+              "imports.manage": "\u53ef\u4e0a\u50b3\u532f\u5165\u6a94\u6848\u4e26\u7ba1\u7406\u9810\u8655\u7406\u6279\u6b21\u3002",
+              "orders.export": "\u53ef\u532f\u51fa\u76ee\u524d\u53ef\u898b\u5e33\u865f\u7684\u8a02\u55ae\u8cc7\u6599\u3002",
+              "orders.view": "\u53ef\u8b80\u53d6\u76ee\u524d\u5e33\u865f\u7bc4\u570d\u5167\u7684\u8a02\u55ae\u8a18\u9304\u3002",
+              "platform_accounts.manage": "\u53ef\u65b0\u589e\u3001\u66f4\u65b0\u6216\u522a\u9664\u5e73\u53f0\u5e33\u865f\u3002",
+              "platform_accounts.read": "\u53ef\u67e5\u770b\u5e73\u53f0\u5e33\u865f\u914d\u7f6e\u8207\u540c\u6b65\u908a\u754c\u3002",
+              "settings.view": "\u53ef\u958b\u555f\u8a2d\u5b9a\u4e26\u67e5\u770b\u76ee\u524d\u7684\u6b0a\u9650\u7bc4\u570d\u3002",
+              "stats.view": "\u53ef\u67e5\u770b\u8a02\u55ae\u7d71\u8a08\u8207\u8b8a\u66f4\u6b77\u7a0b\u3002",
+              "users.manage": "\u53ef\u7ba1\u7406\u4f7f\u7528\u8005\u3001\u89d2\u8272\u8207\u5e33\u865f\u6388\u6b0a\u3002",
+            }
+          : {
+              "ai_preprocess.manage": "\u53ef\u8c03\u6574 AI \u5bfc\u5165\u9884\u5904\u7406\u7684\u670d\u52a1\u5546\u3001\u6a21\u578b\u548c\u6267\u884c\u9009\u9879\u3002",
+              "dashboard.view": "\u53ef\u67e5\u770b\u8fd0\u8425\u4eea\u8868\u76d8\u4e0e\u8ba2\u5355\u6982\u51b5\u3002",
+              "email.manage": "\u53ef\u7ba1\u7406\u90ae\u7bb1\u540c\u6b65\u3001\u4e8b\u4ef6\u5ba1\u9605\u4e0e\u53d1\u4ef6\u5de5\u4f5c\u3002",
+              "fulfillment.view": "\u53ef\u6253\u5f00\u5c65\u7ea6\u5904\u7406\u961f\u5217\u5e76\u67e5\u770b\u5904\u7406\u72b6\u6001\u3002",
+              "imports.manage": "\u53ef\u4e0a\u4f20\u5bfc\u5165\u6587\u4ef6\u5e76\u7ba1\u7406\u9884\u5904\u7406\u6279\u6b21\u3002",
+              "orders.export": "\u53ef\u5bfc\u51fa\u5f53\u524d\u53ef\u89c1\u8d26\u53f7\u7684\u8ba2\u5355\u6570\u636e\u3002",
+              "orders.view": "\u53ef\u8bfb\u53d6\u5f53\u524d\u8d26\u53f7\u8303\u56f4\u5185\u7684\u8ba2\u5355\u8bb0\u5f55\u3002",
+              "platform_accounts.manage": "\u53ef\u65b0\u589e\u3001\u66f4\u65b0\u6216\u5220\u9664\u5e73\u53f0\u8d26\u53f7\u3002",
+              "platform_accounts.read": "\u53ef\u67e5\u770b\u5e73\u53f0\u8d26\u53f7\u914d\u7f6e\u4e0e\u540c\u6b65\u8fb9\u754c\u3002",
+              "settings.view": "\u53ef\u6253\u5f00\u8bbe\u7f6e\u5e76\u67e5\u770b\u5f53\u524d\u7684\u6743\u9650\u8303\u56f4\u3002",
+              "stats.view": "\u53ef\u67e5\u770b\u8ba2\u5355\u7edf\u8ba1\u4e0e\u53d8\u66f4\u5386\u7a0b\u3002",
+              "users.manage": "\u53ef\u7ba1\u7406\u7528\u6237\u3001\u89d2\u8272\u4e0e\u8d26\u53f7\u6388\u6743\u3002",
+            }),
+      permissionLabels: ui.permissionLabels || (currentLanguage === "en"
+        ? {
+            "ai_preprocess.manage": "AI preprocessing",
+            "dashboard.view": "Dashboard",
+            "email.manage": "Email workflow",
+            "fulfillment.view": "Fulfillment",
+            "imports.manage": "Imports",
+            "orders.export": "Order export",
+            "orders.view": "Order access",
+            "platform_accounts.manage": "Manage accounts",
+            "platform_accounts.read": "Account config",
+            "settings.view": "Settings",
+            "stats.view": "Statistics",
+            "users.manage": "User admin",
+          }
+        : currentLanguage === "zh-Hant"
+          ? {
+              "ai_preprocess.manage": "AI \u9810\u8655\u7406",
+              "dashboard.view": "\u5100\u8868\u677f",
+              "email.manage": "\u90f5\u4ef6\u5de5\u4f5c",
+              "fulfillment.view": "\u5c65\u7d04\u4e2d\u5fc3",
+              "imports.manage": "\u8a02\u55ae\u532f\u5165",
+              "orders.export": "\u8a02\u55ae\u532f\u51fa",
+              "orders.view": "\u8a02\u55ae\u67e5\u770b",
+              "platform_accounts.manage": "\u5e33\u865f\u7ba1\u7406",
+              "platform_accounts.read": "\u5e33\u865f\u914d\u7f6e",
+              "settings.view": "\u8a2d\u5b9a\u9801",
+              "stats.view": "\u8a02\u55ae\u7d71\u8a08",
+              "users.manage": "\u4f7f\u7528\u8005\u7ba1\u7406",
+            }
+          : {
+              "ai_preprocess.manage": "AI \u9884\u5904\u7406",
+              "dashboard.view": "\u4eea\u8868\u76d8",
+              "email.manage": "\u90ae\u4ef6\u5de5\u4f5c",
+              "fulfillment.view": "\u5c65\u7ea6\u4e2d\u5fc3",
+              "imports.manage": "\u8ba2\u5355\u5bfc\u5165",
+              "orders.export": "\u8ba2\u5355\u5bfc\u51fa",
+              "orders.view": "\u8ba2\u5355\u67e5\u770b",
+              "platform_accounts.manage": "\u8d26\u53f7\u7ba1\u7406",
+              "platform_accounts.read": "\u8d26\u53f7\u914d\u7f6e",
+              "settings.view": "\u8bbe\u7f6e\u9875",
+              "stats.view": "\u8ba2\u5355\u7edf\u8ba1",
+              "users.manage": "\u7528\u6237\u7ba1\u7406",
+            }),
+      permissionFallback: ui.permissionFallback || (currentLanguage === "en"
+        ? "Can use the additional access item: {permission}."
+        : currentLanguage === "zh-Hant"
+          ? "\u53ef\u4f7f\u7528\u984d\u5916\u6b0a\u9650\u9805\u76ee\uff1a{permission}\u3002"
+          : "\u53ef\u4f7f\u7528\u989d\u5916\u6743\u9650\u9879\u76ee\uff1a{permission}\u3002"),
+    });
     const [dashboard, accounts, aiPreprocessSettings, aiModelOptionsResponse, users, sessions] = await Promise.all([
       api("/dashboard"),
       canReadPlatformAccounts ? api("/platform-accounts") : Promise.resolve([]),
@@ -6375,6 +6470,41 @@ async function hydrateOrderStats() {
       `;
     };
 
+    const getPermissionDescription = (permission) => (
+      ui.permissionDescriptions[permission] || ui.permissionFallback.replace("{permission}", permission)
+    );
+
+    const getPermissionLabel = (permission) => (
+      ui.permissionLabels[permission] || permission
+    );
+
+    const renderPermissionDescriptions = (permissions) => {
+      if (!permissions.length) {
+        return `<p class="text-sm text-on-surface-variant">${ui.notAvailable}</p>`;
+      }
+      return `
+        <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))]">
+          ${permissions.map((permission) => {
+            const label = getPermissionLabel(permission);
+            const description = getPermissionDescription(permission);
+            return `
+              <span
+                tabindex="0"
+                class="group relative inline-flex min-h-[2.25rem] w-full items-center gap-2 rounded-xl border border-outline-variant/20 bg-white/78 px-3 py-2 text-xs font-semibold text-on-surface-variant shadow-[0_8px_18px_rgba(15,23,42,0.035)] transition-colors hover:border-primary/25 hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 dark:bg-slate-950/40"
+                aria-label="${escapeHtml(description)}"
+              >
+                <span class="material-symbols-outlined text-[0.95rem] leading-none text-primary/65">check_circle</span>
+                <span>${escapeHtml(label)}</span>
+                <span class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-64 -translate-x-1/2 rounded-xl border border-outline-variant/20 bg-white px-3 py-2 text-left text-xs font-medium leading-5 text-on-surface-variant shadow-settings-card group-hover:block group-focus:block dark:bg-slate-950">
+                  ${escapeHtml(description)}
+                </span>
+              </span>
+            `;
+          }).join("")}
+        </div>
+      `;
+    };
+
     if (heroEyebrow) heroEyebrow.textContent = ui.eyebrow;
     if (heroTitle) heroTitle.textContent = ui.title;
     if (heroSubtitle) heroSubtitle.textContent = ui.subtitle;
@@ -6419,8 +6549,8 @@ async function hydrateOrderStats() {
             </div>
             <div class="mt-6 rounded-[1.35rem] border border-outline-variant/20 bg-white/74 p-4 dark:bg-slate-950/50">
               <p class="text-[11px] uppercase tracking-[0.22em] text-on-surface-variant">${ui.permissions}</p>
-              <div class="mt-3 flex flex-wrap gap-2">
-                ${currentPermissions.map((permission) => `<span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5 text-xs text-on-surface-variant">${escapeHtml(permission)}</span>`).join("")}
+              <div class="mt-3">
+                ${renderPermissionDescriptions(currentPermissions)}
               </div>
             </div>
           </div>
@@ -7040,8 +7170,8 @@ async function hydrateOrderStats() {
           </div>
           <div class="rounded-[1.5rem] border border-outline-variant/20 bg-white/72 p-5 dark:bg-slate-950/55">
             <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">${ui.currentPermissions}</p>
-            <div class="mt-4 flex flex-wrap gap-2">
-              ${currentPermissions.map((permission) => `<span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5 text-xs text-on-surface-variant">${escapeHtml(permission)}</span>`).join("")}
+            <div class="mt-4">
+              ${renderPermissionDescriptions(currentPermissions)}
             </div>
           </div>
         </div>
