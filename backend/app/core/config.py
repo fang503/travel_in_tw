@@ -26,10 +26,10 @@ class Settings(BaseSettings):
     access_log_enabled: bool = True
     ai_preprocess_enabled: bool = False
     ai_preprocess_provider: str = "openai"
-    ai_preprocess_model: str = "gpt-5.4"
+    ai_preprocess_model: str = "gpt-4o"
     ai_preprocess_api_key: str | None = None
     ai_preprocess_base_url: str | None = None
-    ai_preprocess_timeout_seconds: int = 90
+    ai_preprocess_timeout_seconds: int = 300
     ai_preprocess_skill_path: str = str(DEFAULT_AI_PREPROCESS_SKILL_PATH)
     ai_preprocess_preview_rows: int = 12
     ai_preprocess_preview_columns: int = 16

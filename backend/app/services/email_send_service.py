@@ -268,7 +268,7 @@ def send_email(db: Session, outbox_id: int) -> bool:
     if not claimed:
         item = db.query(EmailOutbox).filter(EmailOutbox.id == outbox_id).first()
         if item is None:
-            raise ValueError(f"鍙戜欢璁板綍 {outbox_id} 涓嶅瓨鍦?)
+            raise ValueError(f"发件记录 {outbox_id} 不存在")
         return False
 
     item = db.query(EmailOutbox).filter(EmailOutbox.id == outbox_id).first()

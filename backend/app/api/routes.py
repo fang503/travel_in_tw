@@ -21,7 +21,13 @@ from app.core.access_control import (
 from app.core.logging import get_logger
 from app.db.session import get_db
 from app.models import User
-from app.schemas.ai_preprocess_setting import AiPreprocessSettingRead, AiPreprocessSettingUpdate
+from app.schemas.ai_preprocess_setting import (
+    AiModelOptionCreate,
+    AiModelOptionRead,
+    AiModelOptionUpdate,
+    AiPreprocessSettingRead,
+    AiPreprocessSettingUpdate,
+)
 from app.schemas.auth import (
     AuthUserRead,
     ChangePasswordRequest,
@@ -42,7 +48,14 @@ from app.schemas.order_timeline import OrderTimelineResponse
 from app.schemas.platform_account import PlatformAccountCreate, PlatformAccountRead, PlatformAccountUpdate
 from app.schemas.task_run import SyncFileRunRequest, SyncJobRunRequest, SyncJobRunResponse, TaskRunRead
 from app.schemas.user_management import UserManageCreate, UserManageRead, UserManageUpdate
-from app.services.ai_preprocess_settings_service import get_or_create_ai_preprocess_setting, update_ai_preprocess_setting
+from app.services.ai_preprocess_settings_service import (
+    create_ai_model_option,
+    delete_ai_model_option,
+    get_or_create_ai_preprocess_setting,
+    list_ai_model_options,
+    update_ai_model_option,
+    update_ai_preprocess_setting,
+)
 from app.services.auth_service import (
     authenticate_user,
     change_password,
@@ -199,7 +212,57 @@ def put_ai_preprocess_settings(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
 ) -> AiPreprocessSettingRead:
-    return update_ai_preprocess_setting(db, payload.model_dump())
+    try:
+        return update_ai_preprocess_setting(db, payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@protected_router.get("/ai-model-options", response_model=list[AiModelOptionRead])
+def get_ai_model_options(
+    include_disabled: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
+) -> list[AiModelOptionRead]:
+    return list_ai_model_options(db, include_disabled=include_disabled)
+
+
+@protected_router.post("/ai-model-options", response_model=AiModelOptionRead)
+def post_ai_model_option(
+    payload: AiModelOptionCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
+) -> AiModelOptionRead:
+    try:
+        return create_ai_model_option(db, payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@protected_router.put("/ai-model-options/{option_id}", response_model=AiModelOptionRead)
+def put_ai_model_option(
+    option_id: int,
+    payload: AiModelOptionUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
+) -> AiModelOptionRead:
+    try:
+        return update_ai_model_option(db, option_id, payload.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@protected_router.delete("/ai-model-options/{option_id}")
+def delete_ai_model_option_route(
+    option_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
+) -> dict[str, bool]:
+    try:
+        delete_ai_model_option(db, option_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"ok": True}
 
 
 @protected_router.post("/platform-accounts", response_model=PlatformAccountRead)

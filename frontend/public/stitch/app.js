@@ -1713,7 +1713,7 @@
         tone = "danger";
       } else if (
         button.matches(
-          "[data-fulfillment-refresh], [data-stats-export], #email-sync-btn, #compose-email-btn, #add-email-account-btn, #account-save-btn, #platform-account-form button:not([type='button']), #user-access-form button:not([type='button']), #ai-preprocess-form button",
+          "[data-fulfillment-refresh], [data-stats-export], #email-sync-btn, #compose-email-btn, #add-email-account-btn, #account-save-btn, #platform-account-form button:not([type='button']), #user-access-form button:not([type='button']), #ai-preprocess-form button:not([type='button'])",
         )
         || /bg-gradient-to-r|bg-primary/.test(className)
       ) {
@@ -5413,12 +5413,14 @@ async function hydrateOrderStats() {
       { value: "operator", label: ui.roleOperator },
       { value: "vendor", label: ui.roleVendor },
     ];
-    const [dashboard, accounts, aiPreprocessSettings, users] = await Promise.all([
+    const [dashboard, accounts, aiPreprocessSettings, aiModelOptionsResponse, users] = await Promise.all([
       api("/dashboard"),
       canManagePlatformAccounts || canManageUsers ? api("/platform-accounts") : Promise.resolve([]),
       canManageAi ? api("/ai-preprocess-settings") : Promise.resolve(null),
+      canManageAi ? api("/ai-model-options?include_disabled=true") : Promise.resolve([]),
       canManageUsers ? api("/users") : Promise.resolve([]),
     ]);
+    const aiModelOptionsFromApi = Array.isArray(aiModelOptionsResponse) ? aiModelOptionsResponse : [];
     const profileCard = qsa("section")[0];
 
     if (profileCard && currentUser) {
@@ -5600,6 +5602,33 @@ async function hydrateOrderStats() {
               </div>
             `
             : "";
+          const noProviderLabel = currentLanguage === "en" ? "No model providers available" : "当前无可用模型提供商";
+          const noModelLabel = currentLanguage === "en" ? "No available models" : "当前无可用模型";
+          const aiModelRecords = aiModelOptionsFromApi
+            .map((item) => ({
+              provider: String(item.provider || "").trim().toLowerCase(),
+              model: String(item.model_id || "").trim(),
+              label: String(item.display_name || item.model_id || "").trim(),
+              is_enabled: item.is_enabled !== false,
+              sort_order: Number(item.sort_order ?? 100),
+            }))
+            .filter((item) => item.provider && item.model && item.is_enabled)
+            .sort((left, right) => left.provider.localeCompare(right.provider) || left.sort_order - right.sort_order || left.label.localeCompare(right.label));
+          const providerValues = [...new Set(aiModelRecords.map((item) => item.provider))];
+          const selectedProvider = providerValues.includes(String(aiPreprocessSettings?.provider || "").trim().toLowerCase())
+            ? String(aiPreprocessSettings.provider).trim().toLowerCase()
+            : (providerValues[0] || "");
+          const providerModels = aiModelRecords.filter((item) => item.provider === selectedProvider);
+          const selectedModel = providerModels.some((item) => item.model === String(aiPreprocessSettings?.model || "").trim())
+            ? String(aiPreprocessSettings.model).trim()
+            : (providerModels[0]?.model || "");
+          const providerSelectHtml = providerValues.length
+            ? providerValues.map((provider) => `<option value="${escapeHtml(provider)}" ${provider === selectedProvider ? "selected" : ""}>${escapeHtml(provider)}</option>`).join("")
+            : `<option value="" selected disabled>${noProviderLabel}</option>`;
+          const modelSelectHtml = providerModels.length
+            ? providerModels.map((item) => `<option value="${escapeHtml(item.model)}" ${item.model === selectedModel ? "selected" : ""}>${escapeHtml(item.label || item.model)}</option>`).join("")
+            : `<option value="" selected disabled>${noModelLabel}</option>`;
+          const aiSaveDisabled = selectedProvider && selectedModel ? "" : "disabled";
           const aiManagerHtml = canManageAi && aiPreprocessSettings
             ? `
               <div class="space-y-4">
@@ -5616,12 +5645,14 @@ async function hydrateOrderStats() {
                     <div class="space-y-1">
                       <label class="text-[10px] uppercase tracking-wider font-bold text-outline">${translate("settingsPage.aiPreprocessProvider")}</label>
                       <select name="provider" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20">
-                        <option value="openai" ${aiPreprocessSettings.provider === "openai" ? "selected" : ""}>OpenAI</option>
+                        ${providerSelectHtml}
                       </select>
                     </div>
                     <div class="space-y-1">
                       <label class="text-[10px] uppercase tracking-wider font-bold text-outline">${translate("settingsPage.aiPreprocessModel")}</label>
-                      <input name="model" value="${escapeHtml(aiPreprocessSettings.model || "gpt-5.4")}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
+                      <select name="model" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20">
+                        ${modelSelectHtml}
+                      </select>
                     </div>
                   </div>
                   <div class="grid grid-cols-2 gap-3">
@@ -5637,10 +5668,10 @@ async function hydrateOrderStats() {
                   <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1">
                       <label class="text-[10px] uppercase tracking-wider font-bold text-outline">${translate("settingsPage.aiPreprocessTimeout")}</label>
-                      <input name="timeout_seconds" type="number" min="10" max="600" value="${aiPreprocessSettings.timeout_seconds || 90}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
+                      <input name="timeout_seconds" type="number" min="10" max="600" value="${aiPreprocessSettings.timeout_seconds || 300}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
                     </div>
                   </div>
-                  <button class="px-6 py-2 bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-md font-semibold text-sm hover:opacity-90 transition-opacity">${translate("settingsPage.aiPreprocessSave")}</button>
+                  <button ${aiSaveDisabled} class="px-6 py-2 bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-md font-semibold text-sm hover:opacity-90 transition-opacity disabled:cursor-not-allowed disabled:opacity-50">${translate("settingsPage.aiPreprocessSave")}</button>
                 </form>
               </div>
             `
@@ -5702,13 +5733,19 @@ async function hydrateOrderStats() {
         aiPreprocessForm.addEventListener("submit", async (event) => {
           event.preventDefault();
           const formData = new FormData(aiPreprocessForm);
+          const provider = String(formData.get("provider") || "").trim();
+          const model = String(formData.get("model") || "").trim();
+          if (!provider || !model) {
+            alert(currentLanguage === "en" ? "Add available AI models through the API before saving." : "请先通过 API 维护可用 AI 模型后再保存。");
+            return;
+          }
           const payload = {
             enabled: qs('input[name="enabled"]', aiPreprocessForm)?.checked || false,
-            provider: String(formData.get("provider") || "openai"),
-            model: String(formData.get("model") || "gpt-5.4"),
+            provider,
+            model,
             api_key: String(formData.get("api_key") || "").trim() || null,
             base_url: String(formData.get("base_url") || "").trim() || null,
-            timeout_seconds: Number(formData.get("timeout_seconds") || 90),
+            timeout_seconds: Number(formData.get("timeout_seconds") || 300),
           };
           try {
             await api("/ai-preprocess-settings", {
@@ -6254,13 +6291,15 @@ async function hydrateOrderStats() {
       sessionRevokeFailed: ui.sessionRevokeFailed || "Failed to revoke session.",
       sessionNone: ui.sessionNone || "No active sessions.",
     });
-    const [dashboard, accounts, aiPreprocessSettings, users, sessions] = await Promise.all([
+    const [dashboard, accounts, aiPreprocessSettings, aiModelOptionsResponse, users, sessions] = await Promise.all([
       api("/dashboard"),
       canReadPlatformAccounts ? api("/platform-accounts") : Promise.resolve([]),
       canManageAi ? api("/ai-preprocess-settings") : Promise.resolve(null),
+      canManageAi ? api("/ai-model-options?include_disabled=true") : Promise.resolve([]),
       canManageUsers ? api("/users") : Promise.resolve([]),
       api("/auth/sessions"),
     ]);
+    const aiModelOptionsFromApi = Array.isArray(aiModelOptionsResponse) ? aiModelOptionsResponse : [];
 
     document.title = `${translate("common.executiveWayfarer")} | ${ui.title}`;
 
@@ -6475,6 +6514,16 @@ async function hydrateOrderStats() {
       `;
     }
 
+    let aiUi = {};
+    let providerOptions = [];
+    let providerSelectOptions = [];
+    let noProviderOption = { value: "", label: "", hint: "", disabled: true };
+    let noModelOption = { value: "", label: "", hint: "", provider: "", disabled: true };
+    let hasAvailableAiModels = false;
+    let configuredProviderValue = "";
+    let aiProviderValue = "";
+    let getAiModelsForProvider = () => [];
+
     if (adminPanel) {
       const accessSection = `
         <section class="rounded-[1.6rem] border border-outline-variant/20 bg-white/72 p-5 dark:bg-slate-950/55">
@@ -6650,43 +6699,274 @@ async function hydrateOrderStats() {
         `
         : "";
 
+      aiUi = currentLanguage === "en"
+        ? {
+          configTitle: "AI Configuration",
+          configHint: "Tune model parameters and enable advanced processing for operational workflows.",
+          orderTitle: "Enable AI order processing",
+          orderHint: "Extract order details from imported files and keep inventory status connected.",
+          emailTitle: "Enable AI email parsing",
+          emailHint: "Analyze inbound platform emails and route structured changes to the business flow.",
+          restoreDefaults: "Restore defaults",
+          keyHint: "API keys are stored with the system AI configuration.",
+          baseUrlOptional: "Base URL (optional)",
+          secondsUnit: "sec",
+          noProviders: "No model providers available",
+          noProvidersHint: "Add enabled models through the API first.",
+          noModels: "No available models",
+          noModelsHint: "This provider has no enabled models.",
+          saveUnavailable: "Add available AI models through the API before saving.",
+        }
+        : currentLanguage === "zh-Hant"
+          ? {
+            configTitle: "AI 配置",
+            configHint: "調整模型參數並啟用進階處理能力，優化您的系統行為。",
+            orderTitle: "啟用 AI 訂單處理",
+            orderHint: "自動從匯入檔案中提取訂單資訊，實現訂單與庫存狀態即時關聯。",
+            emailTitle: "啟用 AI 郵件解析",
+            emailHint: "深度分析入站郵件內容，智慧識別用戶意圖並自動分類歸檔。",
+            restoreDefaults: "恢復預設值",
+            keyHint: "您的 API 金鑰會儲存在系統 AI 配置中。",
+            baseUrlOptional: "Base URL（可選）",
+            secondsUnit: "秒",
+            noProviders: "目前無可用模型提供商",
+            noProvidersHint: "請先通過 API 維護並啟用模型。",
+            noModels: "目前無可用模型",
+            noModelsHint: "該提供商沒有已啟用模型。",
+            saveUnavailable: "請先通過 API 維護可用 AI 模型後再保存。",
+          }
+          : {
+            configTitle: "AI 配置",
+            configHint: "通过调整底层语言模型参数并启用高级处理功能，优化您的系统行为。",
+            orderTitle: "启用 AI 订单处理",
+            orderHint: "自动从导入文件中提取订单信息，实现订单与库存状态实时关联。",
+            emailTitle: "启用 AI 邮件解析",
+            emailHint: "深度分析入站邮件内容，智能识别用户意图并自动分类归档。",
+            restoreDefaults: "恢复默认值",
+            keyHint: "您的 API 密钥会储存在系统 AI 配置中。",
+            baseUrlOptional: "Base URL（可选）",
+            secondsUnit: "秒",
+            noProviders: "当前无可用模型提供商",
+            noProvidersHint: "请先通过 API 维护并启用模型。",
+            noModels: "当前无可用模型",
+            noModelsHint: "该提供商没有已启用模型。",
+            saveUnavailable: "请先通过 API 维护可用 AI 模型后再保存。",
+          };
+      const aiProviderOptions = [
+        {
+          value: "openai",
+          label: "OpenAI",
+          hint: "GPT / reasoning",
+          baseUrl: "https://api.openai.com/v1",
+          iconSrc: "/stitch/assets/ai-providers/openai.svg",
+          icon: '<svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4"><path fill="currentColor" d="M12 2.2c1.86 0 3.51.95 4.48 2.4 1.66.06 3.2.96 4.06 2.4.93 1.62.85 3.55-.02 5.05.77 1.45.74 3.24-.13 4.72-.92 1.59-2.61 2.45-4.32 2.48A5.37 5.37 0 0 1 11.61 22a5.34 5.34 0 0 1-4.48-2.4 5.31 5.31 0 0 1-4.06-2.4 5.38 5.38 0 0 1 .02-5.05 5.31 5.31 0 0 1 .13-4.72 5.35 5.35 0 0 1 4.32-2.48A5.37 5.37 0 0 1 12 2.2Zm0 1.62c-1.16 0-2.24.55-2.92 1.47l4.52 2.61a.81.81 0 0 1 .41.7v5.23l1.78-1.03V8.57a3.72 3.72 0 0 0-3.79-4.75ZM6.67 6.63c-.87.11-1.67.62-2.13 1.42a3.72 3.72 0 0 0-.07 3.74L9 9.17a.81.81 0 0 1 .81 0l4.53 2.62V9.72L10.7 7.62a3.68 3.68 0 0 0-4.03-.99Zm10.69-.35v5.23c0 .29-.15.56-.41.7l-4.52 2.62 1.78 1.03 3.64-2.1a3.72 3.72 0 0 0-.49-7.48ZM4.05 13.63a3.72 3.72 0 0 0 .42 2.76 3.7 3.7 0 0 0 3.22 1.86v-5.23c0-.29.15-.56.41-.7l4.52-2.62-1.78-1.03-3.64 2.1a3.68 3.68 0 0 0-3.15 2.9Zm11.85-.23-4.52 2.61a.81.81 0 0 1-.81 0L6.04 13.4v2.06l3.64 2.1a3.72 3.72 0 0 0 6.22-4.16Zm3.63-1.19L15 14.83a.81.81 0 0 1-.81 0L9.66 12.2v2.06l3.64 2.1a3.72 3.72 0 0 0 5.8-1.27 3.7 3.7 0 0 0 .43-2.88Z"/></svg>',
+        },
+        {
+          value: "gemini",
+          label: "Gemini",
+          hint: "Google AI",
+          baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
+          iconSrc: "/stitch/assets/ai-providers/gemini.svg",
+          icon: '<span class="text-[11px] font-black">G</span>',
+        },
+        {
+          value: "deepseek",
+          label: "DeepSeek",
+          hint: "DeepSeek API",
+          baseUrl: "https://api.deepseek.com",
+          iconSrc: "/stitch/assets/ai-providers/deepseek.svg",
+          icon: '<span class="text-[11px] font-black">DS</span>',
+        },
+        {
+          value: "glm",
+          label: "GLM",
+          hint: "Z.ai / BigModel",
+          baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+          iconSrc: "/stitch/assets/ai-providers/glm.svg",
+          icon: '<span class="text-[11px] font-black">GL</span>',
+        },
+        {
+          value: "minimax",
+          label: "MiniMax",
+          hint: "MiniMax API",
+          baseUrl: "https://api.minimax.io/v1",
+          iconSrc: "/stitch/assets/ai-providers/minimax.svg",
+          icon: '<span class="text-[11px] font-black">MM</span>',
+        },
+        {
+          value: "qwen",
+          label: "Qwen",
+          hint: "DashScope compatible",
+          baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+          iconSrc: "/stitch/assets/ai-providers/qwen.svg",
+          icon: '<span class="text-[11px] font-black">QW</span>',
+        },
+      ];
+      const aiModelRecords = aiModelOptionsFromApi
+        .map((item) => ({
+          id: item.id,
+          value: String(item.model_id || "").trim(),
+          label: String(item.display_name || item.model_id || "").trim(),
+          provider: String(item.provider || "").trim().toLowerCase(),
+          hint: item.description || item.model_id,
+          is_enabled: item.is_enabled !== false,
+          sort_order: Number(item.sort_order ?? 100),
+        }))
+        .filter((option) => option.provider && option.value && option.is_enabled)
+        .sort((left, right) => left.provider.localeCompare(right.provider) || left.sort_order - right.sort_order || left.label.localeCompare(right.label));
+      const getProviderMeta = (provider) => aiProviderOptions.find((option) => option.value === provider);
+      const aiProviderValues = [...new Set(aiModelRecords.map((option) => option.provider))];
+      providerOptions = aiProviderValues.map((provider) => {
+        const meta = getProviderMeta(provider);
+        return {
+          value: provider,
+          label: meta?.label || provider,
+          hint: meta?.hint || "API managed provider",
+          baseUrl: meta?.baseUrl || "",
+          iconSrc: meta?.iconSrc,
+          icon: meta?.icon || '<span class="text-[11px] font-black">AI</span>',
+        };
+      });
+      noProviderOption = { value: "", label: aiUi.noProviders, hint: aiUi.noProvidersHint, disabled: true, icon: '<span class="text-[11px] font-black">AI</span>' };
+      noModelOption = { value: "", label: aiUi.noModels, hint: aiUi.noModelsHint, provider: "", disabled: true };
+      hasAvailableAiModels = providerOptions.length > 0 && aiModelRecords.length > 0;
+      configuredProviderValue = String(aiPreprocessSettings?.provider || "").trim().toLowerCase();
+      const configuredModelValue = String(aiPreprocessSettings?.model || "").trim();
+      aiProviderValue = hasAvailableAiModels
+        ? (providerOptions.some((option) => option.value === configuredProviderValue) ? configuredProviderValue : providerOptions[0].value)
+        : "";
+      getAiModelsForProvider = (provider) => aiModelRecords.filter((option) => option.provider === provider);
+      const currentProviderModelOptions = aiProviderValue ? getAiModelsForProvider(aiProviderValue) : [];
+      const aiModelValue = currentProviderModelOptions.some((option) => option.value === configuredModelValue)
+        ? configuredModelValue
+        : (currentProviderModelOptions[0]?.value || "");
+      providerSelectOptions = hasAvailableAiModels ? providerOptions : [noProviderOption];
+      const modelOptions = currentProviderModelOptions.length ? currentProviderModelOptions : [noModelOption];
+      const rawAiTimeoutValue = Number(aiPreprocessSettings?.timeout_seconds || 300);
+      const aiTimeoutValue = rawAiTimeoutValue === 90 ? 300 : rawAiTimeoutValue;
+      const renderAiBrandImage = (option, kind) => {
+        const brand = kind === "provider"
+          ? option
+          : providerOptions.find((provider) => provider.value === option.provider) || providerOptions.find((provider) => provider.value === aiProviderValue) || providerOptions[0];
+        const label = escapeHtml(brand?.label || option.label || "AI");
+        if (brand?.iconSrc) {
+          return `<img src="${escapeHtml(brand.iconSrc)}" alt="${label}" class="h-6 w-6 object-contain" loading="lazy" />`;
+        }
+        return brand?.icon || '<span class="text-[11px] font-black">AI</span>';
+      };
+      const renderAiSelectedContent = (option, kind) => `
+        <span class="flex min-w-0 items-center gap-3">
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-outline-variant/20 bg-white text-on-surface shadow-[0_1px_0_rgba(15,23,42,0.04)]">${renderAiBrandImage(option, kind)}</span>
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-semibold text-on-surface">${escapeHtml(option.label)}</span>
+            <span class="block truncate text-[11px] text-on-surface-variant">${escapeHtml(option.hint || "")}</span>
+          </span>
+        </span>
+      `;
+      const renderAiOptionButton = (option, kind, selectedValue) => {
+        const isSelected = option.value === selectedValue;
+        const disabledAttr = option.disabled ? "disabled aria-disabled=\"true\"" : "";
+        const stateClass = option.disabled
+          ? "cursor-not-allowed opacity-70"
+          : (isSelected ? "bg-surface-container-high ring-1 ring-outline-variant/25" : "hover:bg-surface-container");
+        return `
+          <button type="button" ${disabledAttr} data-ai-select-option="${kind}" data-value="${escapeHtml(option.value)}" class="flex w-full items-center justify-between gap-3 rounded-[0.85rem] px-3 py-2.5 text-left transition ${stateClass}">
+            ${renderAiSelectedContent(option, kind)}
+            ${isSelected ? '<svg viewBox="0 0 20 20" aria-hidden="true" class="h-4 w-4 shrink-0 text-on-surface-variant"><path fill="currentColor" d="m7.7 13.3-3-3a1 1 0 0 1 1.4-1.4l2.3 2.29 5.5-5.49a1 1 0 1 1 1.4 1.42l-6.2 6.18a1 1 0 0 1-1.4 0Z"/></svg>' : ""}
+          </button>
+        `;
+      };
+      const renderAiSelect = (kind, name, options, selectedValue) => {
+        const selected = options.find((option) => option.value === selectedValue) || options[0] || { value: "", label: "", hint: "", disabled: true };
+        const disabledAttr = selected.disabled ? "disabled aria-disabled=\"true\"" : "";
+        return `
+          <div class="relative" data-ai-select="${kind}">
+            <input type="hidden" name="${name}" value="${escapeHtml(selected.value)}" data-ai-select-value="${kind}" />
+            <button type="button" ${disabledAttr} data-ai-select-trigger="${kind}" class="flex w-full items-center justify-between gap-3 rounded-[1rem] border border-outline-variant/25 bg-white px-4 py-3 text-left shadow-[0_1px_0_rgba(15,23,42,0.04)] transition hover:border-outline focus:outline-none focus:ring-2 focus:ring-outline-variant/25 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-slate-950/55">
+              <span data-ai-select-display="${kind}" class="min-w-0">${renderAiSelectedContent(selected, kind)}</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true" class="h-5 w-5 shrink-0 text-on-surface-variant"><path fill="currentColor" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"/></svg>
+            </button>
+            <div data-ai-select-menu="${kind}" class="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-30 hidden overflow-hidden rounded-[1rem] border border-outline-variant/20 bg-white p-1.5 shadow-[0_18px_45px_rgba(15,23,42,0.14)] dark:bg-slate-950">
+              ${options.map((option) => renderAiOptionButton(option, kind, selected.value)).join("")}
+            </div>
+          </div>
+        `;
+      };
       const aiSection = canManageAi && aiPreprocessSettings
         ? `
-          <section class="rounded-[1.6rem] border border-outline-variant/20 bg-white/72 p-5 dark:bg-slate-950/55">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/70">${translate("settingsPage.aiPreprocessTitle")}</p>
-              <p class="mt-2 text-sm leading-6 text-on-surface-variant">${translate("settingsPage.aiPreprocessDescription")}</p>
+          <section class="rounded-[1.6rem] border border-outline-variant/20 bg-white/82 p-5 shadow-[0_18px_45px_rgba(15,23,42,0.06)] dark:bg-slate-950/60">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/70">${aiUi.configTitle}</p>
+                <p class="mt-2 text-sm leading-6 text-on-surface-variant">${aiUi.configHint}</p>
+              </div>
+              <span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5 text-xs font-semibold text-on-surface-variant">${escapeHtml(aiModelValue || aiUi.noModels)}</span>
             </div>
-            <form id="ai-preprocess-form" class="mt-5 space-y-4">
-              <label class="flex items-center gap-3 rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface">
-                <input name="enabled" type="checkbox" class="h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary/20" ${aiPreprocessSettings.enabled ? "checked" : ""} />
-                <span>${translate("settingsPage.aiPreprocessEnabled")}</span>
-              </label>
-              <div class="grid gap-4 md:grid-cols-2">
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessProvider")}</label>
-                  <select name="provider" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20">
-                    <option value="openai" ${aiPreprocessSettings.provider === "openai" ? "selected" : ""}>OpenAI</option>
-                  </select>
+            <form id="ai-preprocess-form" class="mt-5 space-y-5">
+              <div class="grid gap-3 md:grid-cols-2">
+                <label class="group flex min-h-[5.6rem] cursor-pointer items-start justify-between gap-3 rounded-[1rem] border border-outline-variant/20 bg-surface-container-low p-3 transition hover:border-outline-variant/40 hover:bg-surface-container">
+                  <span class="flex min-w-0 gap-3">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.8rem] border border-outline-variant/20 bg-surface-container text-on-surface-variant">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" class="h-5 w-5"><path fill="currentColor" d="m12 2 1.52 4.7h4.94l-4 2.9 1.53 4.7L12 11.4l-3.99 2.9 1.53-4.7-4-2.9h4.94L12 2Zm-6.3 13.2.8 2.46h2.58l-2.09 1.52.8 2.46-2.09-1.52-2.09 1.52.8-2.46-2.09-1.52H4.9l.8-2.46Zm12.6 0 .8 2.46h2.58l-2.09 1.52.8 2.46-2.09-1.52-2.09 1.52.8-2.46-2.09-1.52h2.58l.8-2.46Z"/></svg>
+                    </span>
+                    <span>
+                      <span class="block text-sm font-bold text-on-surface">${aiUi.orderTitle}</span>
+                      <span class="mt-1.5 block text-[11px] leading-4 text-on-surface-variant">${aiUi.orderHint}</span>
+                    </span>
+                  </span>
+                  <input name="enabled" type="checkbox" class="mt-1 h-5 w-5 rounded-full border-outline-variant text-primary focus:ring-primary/20" ${aiPreprocessSettings.enabled ? "checked" : ""} />
+                </label>
+                <label class="group flex min-h-[5.6rem] cursor-pointer items-start justify-between gap-3 rounded-[1rem] border border-outline-variant/20 bg-surface-container-low p-3 transition hover:border-outline-variant/40 hover:bg-surface-container">
+                  <span class="flex min-w-0 gap-3">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.8rem] border border-outline-variant/20 bg-surface-container text-on-surface-variant">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" class="h-5 w-5"><path fill="currentColor" d="M12 2.5 20 6v5.5c0 5.05-3.41 8.77-8 10-4.59-1.23-8-4.95-8-10V6l8-3.5Zm0 2.18L6 7.3v4.2c0 3.82 2.38 6.65 6 7.91 3.62-1.26 6-4.09 6-7.91V7.3l-6-2.62Zm3.53 5.85-4.22 4.22a.75.75 0 0 1-1.06 0l-1.78-1.78a.75.75 0 1 1 1.06-1.06l1.25 1.25 3.69-3.69a.75.75 0 1 1 1.06 1.06Z"/></svg>
+                    </span>
+                    <span>
+                      <span class="block text-sm font-bold text-on-surface">${aiUi.emailTitle}</span>
+                      <span class="mt-1.5 block text-[11px] leading-4 text-on-surface-variant">${aiUi.emailHint}</span>
+                    </span>
+                  </span>
+                  <input type="checkbox" data-ai-linked-enabled class="mt-1 h-5 w-5 rounded-full border-outline-variant text-primary focus:ring-primary/20" ${aiPreprocessSettings.enabled ? "checked" : ""} />
+                </label>
+              </div>
+              <div class="rounded-[1.2rem] border border-outline-variant/20 bg-white/78 p-4 dark:bg-slate-950/45">
+                <p class="text-sm font-bold text-on-surface">${aiUi.configTitle}</p>
+                <div class="mt-5 grid gap-4 md:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessProvider")}</label>
+                    ${renderAiSelect("provider", "provider", providerSelectOptions, aiProviderValue)}
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessModel")}</label>
+                    ${renderAiSelect("model", "model", modelOptions, aiModelValue)}
+                  </div>
+                  <div class="space-y-2 md:col-span-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessApiKey")}</label>
+                    <div class="relative">
+                      <input name="api_key" type="password" value="${escapeHtml(aiPreprocessSettings.api_key || "")}" placeholder="${translate("settingsPage.aiPreprocessApiKeyPlaceholder")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 pr-12 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
+                      <button type="button" data-ai-api-key-toggle class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container hover:text-on-surface" aria-label="Toggle API key visibility">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4"><path fill="currentColor" d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3.05-3.05A11.4 11.4 0 0 1 12 20C7 20 3.27 16.89 1.5 12a12.8 12.8 0 0 1 4.14-5.74L2.3 3.7ZM7.1 7.72A10.38 10.38 0 0 0 3.67 12C5.2 15.46 8.04 18 12 18c1.35 0 2.57-.3 3.65-.83l-2.1-2.1A3.5 3.5 0 0 1 8.93 10.45L7.1 7.72ZM12 4c5 0 8.73 3.11 10.5 8a12.72 12.72 0 0 1-2.52 3.96l-1.42-1.42A10.42 10.42 0 0 0 20.33 12C18.8 8.54 15.96 6 12 6c-.77 0-1.51.1-2.21.29L8.22 4.72A11.65 11.65 0 0 1 12 4Zm0 4.5a3.5 3.5 0 0 1 3.5 3.5c0 .39-.06.76-.18 1.1L10.9 8.68c.34-.12.71-.18 1.1-.18Z"/></svg>
+                      </button>
+                    </div>
+                    <p class="text-xs leading-5 text-on-surface-variant">${aiUi.keyHint}</p>
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${aiUi.baseUrlOptional}</label>
+                    <input name="base_url" value="${escapeHtml(aiPreprocessSettings.base_url || "")}" placeholder="${escapeHtml(providerOptions.find((option) => option.value === aiProviderValue)?.baseUrl || "")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessTimeout")}</label>
+                    <div class="flex overflow-hidden rounded-[1rem] border border-outline-variant/20 bg-surface-container-low focus-within:ring-2 focus-within:ring-primary/20">
+                      <input name="timeout_seconds" type="number" min="10" max="600" value="${aiTimeoutValue}" class="min-w-0 flex-1 border-none bg-transparent px-4 py-3 text-sm text-on-surface focus:ring-0" />
+                      <span class="flex items-center border-l border-outline-variant/20 bg-surface-container px-4 text-xs font-semibold text-on-surface-variant">${aiUi.secondsUnit}</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessModel")}</label>
-                  <input name="model" value="${escapeHtml(aiPreprocessSettings.model || "gpt-5.4")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
-                </div>
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessApiKey")}</label>
-                  <input name="api_key" type="password" value="${escapeHtml(aiPreprocessSettings.api_key || "")}" placeholder="${translate("settingsPage.aiPreprocessApiKeyPlaceholder")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
-                </div>
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessBaseUrl")}</label>
-                  <input name="base_url" value="${escapeHtml(aiPreprocessSettings.base_url || "")}" placeholder="${translate("settingsPage.aiPreprocessBaseUrlPlaceholder")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
-                </div>
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessTimeout")}</label>
-                  <input name="timeout_seconds" type="number" min="10" max="600" value="${aiPreprocessSettings.timeout_seconds || 90}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
+                <div class="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-outline-variant/20 pt-5">
+                  <button type="button" id="ai-preprocess-reset" class="rounded-full border border-outline-variant/25 bg-white px-5 py-2.5 text-sm font-semibold text-on-surface transition hover:bg-surface-container dark:bg-slate-950/55">${aiUi.restoreDefaults}</button>
+                  <button ${hasAvailableAiModels ? "" : "disabled"} class="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary shadow-[0_12px_28px_rgba(0,68,132,0.18)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">${translate("settingsPage.aiPreprocessSave")}</button>
                 </div>
               </div>
-              <button class="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90">${translate("settingsPage.aiPreprocessSave")}</button>
             </form>
           </section>
         `
@@ -7007,16 +7287,144 @@ async function hydrateOrderStats() {
 
     const aiPreprocessForm = document.getElementById("ai-preprocess-form");
     if (aiPreprocessForm) {
+      const closeAiSelectMenus = () => {
+        qsa("[data-ai-select-menu]", aiPreprocessForm).forEach((menu) => menu.classList.add("hidden"));
+      };
+      const renderAiBrandImage = (option, kind) => {
+        const selectedProviderValue = qs('[data-ai-select-value="provider"]', aiPreprocessForm)?.value || aiProviderValue;
+        const brand = kind === "provider"
+          ? option
+          : providerOptions.find((provider) => provider.value === option.provider) || providerOptions.find((provider) => provider.value === selectedProviderValue) || providerOptions[0];
+        const label = escapeHtml(brand?.label || option.label || "AI");
+        if (brand?.iconSrc) {
+          return `<img src="${escapeHtml(brand.iconSrc)}" alt="${label}" class="h-6 w-6 object-contain" loading="lazy" />`;
+        }
+        return '<span class="text-[11px] font-black">AI</span>';
+      };
+      const renderAiOptionContent = (option, kind) => `
+        <span class="flex min-w-0 items-center gap-3">
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-outline-variant/20 bg-white text-on-surface shadow-[0_1px_0_rgba(15,23,42,0.04)]">${renderAiBrandImage(option, kind)}</span>
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-semibold text-on-surface">${escapeHtml(option.label)}</span>
+            <span class="block truncate text-[11px] text-on-surface-variant">${escapeHtml(option.hint || "")}</span>
+          </span>
+        </span>
+      `;
+      const renderAiOptionButton = (option, kind, selectedValue) => {
+        const isSelected = option.value === selectedValue;
+        const disabledAttr = option.disabled ? "disabled aria-disabled=\"true\"" : "";
+        const stateClass = option.disabled
+          ? "cursor-not-allowed opacity-70"
+          : (isSelected ? "bg-surface-container-high ring-1 ring-outline-variant/25" : "hover:bg-surface-container");
+        return `
+          <button type="button" ${disabledAttr} data-ai-select-option="${kind}" data-value="${escapeHtml(option.value)}" class="flex w-full items-center justify-between gap-3 rounded-[0.85rem] px-3 py-2.5 text-left transition ${stateClass}">
+            ${renderAiOptionContent(option, kind)}
+            ${isSelected ? '<svg viewBox="0 0 20 20" aria-hidden="true" class="h-4 w-4 shrink-0 text-on-surface-variant"><path fill="currentColor" d="m7.7 13.3-3-3a1 1 0 0 1 1.4-1.4l2.3 2.29 5.5-5.49a1 1 0 1 1 1.4 1.42l-6.2 6.18a1 1 0 0 1-1.4 0Z"/></svg>' : ""}
+          </button>
+        `;
+      };
+      const getVisibleModelOptions = (providerValue) => {
+        const providerModels = getAiModelsForProvider(providerValue);
+        return providerModels.length ? providerModels : [noModelOption];
+      };
+      const updateAiSelect = (kind, option, options) => {
+        const root = qs(`[data-ai-select="${kind}"]`, aiPreprocessForm);
+        const input = qs(`[data-ai-select-value="${kind}"]`, root || aiPreprocessForm);
+        const display = qs(`[data-ai-select-display="${kind}"]`, root || aiPreprocessForm);
+        const menu = qs(`[data-ai-select-menu="${kind}"]`, root || aiPreprocessForm);
+        if (input) input.value = option.value;
+        if (display) display.innerHTML = renderAiOptionContent(option, kind);
+        if (menu) menu.innerHTML = options.map((item) => renderAiOptionButton(item, kind, option.value)).join("");
+      };
+      const syncLinkedAiToggles = (checked) => {
+        const primaryToggle = qs('input[name="enabled"]', aiPreprocessForm);
+        const linkedToggle = qs("[data-ai-linked-enabled]", aiPreprocessForm);
+        if (primaryToggle) primaryToggle.checked = checked;
+        if (linkedToggle) linkedToggle.checked = checked;
+      };
+      qsa('input[name="enabled"], [data-ai-linked-enabled]', aiPreprocessForm).forEach((toggle) => {
+        toggle.addEventListener("change", () => syncLinkedAiToggles(toggle.checked));
+      });
+      qsa("[data-ai-select-trigger]", aiPreprocessForm).forEach((trigger) => {
+        trigger.addEventListener("click", () => {
+          const kind = trigger.getAttribute("data-ai-select-trigger");
+          const menu = qs(`[data-ai-select-menu="${kind}"]`, aiPreprocessForm);
+          const wasOpen = menu && !menu.classList.contains("hidden");
+          closeAiSelectMenus();
+          if (menu && !wasOpen) {
+            menu.classList.remove("hidden");
+          }
+        });
+      });
+      aiPreprocessForm.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-ai-select-option]");
+        if (!button || !aiPreprocessForm.contains(button)) return;
+        if (button.disabled) return;
+        const kind = button.getAttribute("data-ai-select-option") || "";
+        const value = button.getAttribute("data-value") || "";
+        const selectedProviderValue = qs('[data-ai-select-value="provider"]', aiPreprocessForm)?.value || aiProviderValue;
+        const options = kind === "provider" ? providerOptions : getVisibleModelOptions(selectedProviderValue);
+        const option = options.find((item) => item.value === value) || options[0];
+        if (!option || option.disabled) return;
+        updateAiSelect(kind, option, options);
+        if (kind === "provider") {
+          const baseUrlInput = qs('input[name="base_url"]', aiPreprocessForm);
+          const nextModelOptions = getVisibleModelOptions(option.value);
+          const nextModel = nextModelOptions[0];
+          if (baseUrlInput) baseUrlInput.placeholder = option.baseUrl || "";
+          if (nextModel) updateAiSelect("model", nextModel, nextModelOptions);
+        }
+        closeAiSelectMenus();
+      });
+      const apiKeyToggle = qs("[data-ai-api-key-toggle]", aiPreprocessForm);
+      if (apiKeyToggle) {
+        apiKeyToggle.addEventListener("click", () => {
+          const input = qs('input[name="api_key"]', aiPreprocessForm);
+          if (input) {
+            input.type = input.type === "password" ? "text" : "password";
+          }
+        });
+      }
+      const resetButton = document.getElementById("ai-preprocess-reset");
+      if (resetButton) {
+        resetButton.addEventListener("click", () => {
+          const defaults = {
+            base_url: "",
+            timeout_seconds: "300",
+          };
+          Object.entries(defaults).forEach(([name, value]) => {
+            const input = qs(`[name="${name}"]`, aiPreprocessForm);
+            if (input) input.value = value;
+          });
+          const baseUrlInput = qs('input[name="base_url"]', aiPreprocessForm);
+          const timeoutInput = qs('input[name="timeout_seconds"]', aiPreprocessForm);
+          if (timeoutInput) timeoutInput.value = defaults.timeout_seconds;
+          const nextProvider = providerOptions.find((item) => item.value === configuredProviderValue) || providerOptions[0] || noProviderOption;
+          const nextProviderOptions = providerOptions.length ? providerOptions : providerSelectOptions;
+          const nextModelOptions = nextProvider.disabled ? [noModelOption] : getVisibleModelOptions(nextProvider.value);
+          const nextModel = nextModelOptions[0] || noModelOption;
+          if (baseUrlInput) baseUrlInput.placeholder = nextProvider.baseUrl || "";
+          updateAiSelect("provider", nextProvider, nextProviderOptions);
+          updateAiSelect("model", nextModel, nextModelOptions);
+          closeAiSelectMenus();
+        });
+      }
       aiPreprocessForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const formData = new FormData(aiPreprocessForm);
+        const provider = String(formData.get("provider") || "").trim();
+        const model = String(formData.get("model") || "").trim();
+        if (!provider || !model || !hasAvailableAiModels) {
+          alert(aiUi.saveUnavailable);
+          return;
+        }
         const payload = {
           enabled: qs('input[name="enabled"]', aiPreprocessForm)?.checked || false,
-          provider: String(formData.get("provider") || "openai"),
-          model: String(formData.get("model") || "gpt-5.4").trim(),
+          provider,
+          model,
           api_key: String(formData.get("api_key") || "").trim() || null,
           base_url: String(formData.get("base_url") || "").trim() || null,
-          timeout_seconds: Number(formData.get("timeout_seconds") || 90),
+          timeout_seconds: Number(formData.get("timeout_seconds") || 300),
         };
         try {
           await api("/ai-preprocess-settings", {

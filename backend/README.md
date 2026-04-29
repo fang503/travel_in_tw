@@ -15,12 +15,12 @@ uvicorn app.main:app --reload --port 8000
 
 默认关闭。
 
-如需启用基于 OpenAI `gpt-5.4` 的订单文件 AI 预处理，在 `.env` 中配置：
+如需启用基于 OpenAI `gpt-4o` 的订单文件 AI 预处理，在 `.env` 中配置：
 
 ```bash
 AI_PREPROCESS_ENABLED=true
 AI_PREPROCESS_PROVIDER=openai
-AI_PREPROCESS_MODEL=gpt-5.4
+AI_PREPROCESS_MODEL=gpt-4o
 AI_PREPROCESS_API_KEY=your_openai_api_key
 AI_PREPROCESS_BASE_URL=
 ```

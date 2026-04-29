@@ -5,7 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app.services.ai_preprocess_settings_service import AIImportRuntimeConfig, get_effective_ai_runtime_config
+from app.services.ai_preprocess_settings_service import (
+    AIImportRuntimeConfig,
+    get_effective_ai_runtime_config,
+    normalize_ai_provider,
+    resolve_ai_base_url,
+)
 
 try:
     from openai import OpenAI
@@ -42,17 +47,19 @@ def get_ai_preprocess_decision(
     config = runtime_config or get_effective_ai_runtime_config()
     if not config.enabled:
         raise ValueError("AI 预处理开关未启用")
-    if config.provider.strip().lower() != "openai":
-        raise ValueError(f"当前不支持的 AI 预处理提供方：{config.provider}")
+    provider = normalize_ai_provider(config.provider)
+    base_url = resolve_ai_base_url(provider, config.base_url)
+    if provider != "openai" and not base_url:
+        raise ValueError(f"当前 AI 预处理提供方缺少 OpenAI 兼容 Base URL：{config.provider}")
     if not config.api_key:
-        raise ValueError("AI 预处理已启用，但未配置 OpenAI API Key")
+        raise ValueError("AI 预处理已启用，但未配置 API Key")
     if OpenAI is None:
         raise ValueError("未安装 openai SDK，请先安装依赖")
 
     skill_prompt = Path(config.skill_path).read_text(encoding="utf-8")
     client = OpenAI(
         api_key=config.api_key,
-        base_url=config.base_url or None,
+        base_url=base_url if provider != "openai" or config.base_url else None,
         timeout=config.timeout_seconds,
     )
     user_payload = {

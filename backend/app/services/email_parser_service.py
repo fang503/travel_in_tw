@@ -11,10 +11,15 @@ from typing import Any
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.logging import get_logger
 from app.models.email_message import EmailMessage
 from app.models.email_event import EmailEvent
+from app.services.ai_preprocess_settings_service import (
+    AIImportRuntimeConfig,
+    get_effective_ai_runtime_config,
+    normalize_ai_provider,
+    resolve_ai_base_url,
+)
 
 logger = get_logger(__name__)
 
@@ -221,19 +226,24 @@ def extract_order_info_by_ai(
     platform: str | None,
     subject: str,
     body: str,
+    runtime_config: AIImportRuntimeConfig,
 ) -> ParsedEmailInfo:
     try:
         from openai import OpenAI
     except ImportError:
         raise ValueError("未安装 openai SDK，无法使用 AI 邮件解析")
-    if not settings.ai_preprocess_api_key:
+    provider = normalize_ai_provider(runtime_config.provider)
+    base_url = resolve_ai_base_url(provider, runtime_config.base_url)
+    if provider != "openai" and not base_url:
+        raise ValueError(f"当前 AI 邮件解析提供方缺少 OpenAI 兼容 Base URL：{runtime_config.provider}")
+    if not runtime_config.api_key:
         raise ValueError("AI 预处理已启用，但未配置 API Key")
     skill_path = Path(__file__).resolve().parents[1] / "skills" / "email_parse_openai_skill.md"
     skill_prompt = skill_path.read_text(encoding="utf-8")
     client = OpenAI(
-        api_key=settings.ai_preprocess_api_key,
-        base_url=settings.ai_preprocess_base_url or None,
-        timeout=settings.ai_preprocess_timeout_seconds,
+        api_key=runtime_config.api_key,
+        base_url=base_url if provider != "openai" or runtime_config.base_url else None,
+        timeout=runtime_config.timeout_seconds,
     )
     user_payload = {
         "platform": platform or "unknown",
@@ -241,7 +251,7 @@ def extract_order_info_by_ai(
         "body": body[:3000],
     }
     completion = client.chat.completions.create(
-        model=settings.ai_preprocess_model,
+        model=runtime_config.model,
         response_format={"type": "json_object"},
         messages=[
             {"role": "developer", "content": skill_prompt},
@@ -287,9 +297,10 @@ def parse_email_message(db: Session, message_id: int) -> EmailEvent | None:
             parsed.confidence < Decimal("0.60")
             or (parsed.event_type in {"order_change", "supplement"} and not parsed.changes)
         )
-        if should_try_ai and settings.ai_preprocess_enabled and settings.ai_preprocess_api_key:
+        runtime_config = get_effective_ai_runtime_config(db)
+        if should_try_ai and runtime_config.enabled and runtime_config.api_key:
             try:
-                ai_parsed = extract_order_info_by_ai(platform, subject, body)
+                ai_parsed = extract_order_info_by_ai(platform, subject, body, runtime_config)
                 if ai_parsed.confidence > parsed.confidence:
                     parsed = ai_parsed
             except Exception as exc:
