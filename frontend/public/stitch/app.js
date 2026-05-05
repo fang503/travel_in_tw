@@ -696,6 +696,9 @@
     pendingOrdersSubtitle: "Track uploaded files, import exceptions, and the latest received orders.",
     exportExcel: "Refresh Queue",
     tableDestination: "Summary",
+    resolveException: "Resolve",
+    reopenException: "Reopen",
+    exceptionUpdateFailed: "Failed to update exception",
   });
 
   Object.assign(TRANSLATIONS["zh-Hans"].common, {
@@ -715,6 +718,9 @@
     pendingOrdersSubtitle: "集中查看上传文件、导入异常和最新接收订单。",
     exportExcel: "刷新队列",
     tableDestination: "摘要",
+    resolveException: "标记解决",
+    reopenException: "重开",
+    exceptionUpdateFailed: "更新异常失败",
   });
 
   Object.assign(TRANSLATIONS["zh-Hant"].common, {
@@ -734,6 +740,9 @@
     pendingOrdersSubtitle: "集中查看上傳檔案、匯入異常與最新接收訂單。",
     exportExcel: "重新整理佇列",
     tableDestination: "摘要",
+    resolveException: "標記解決",
+    reopenException: "重開",
+    exceptionUpdateFailed: "更新異常失敗",
   });
 
   TRANSLATIONS.en.fulfillmentPage = {
@@ -3214,17 +3223,27 @@
 
   function renderExceptionRows(exceptions, batchFileNameMap) {
     return exceptions
-      .map(
-        (item) => `
+      .map((item) => {
+        const isOpen = String(item.status || "open").toLowerCase() === "open";
+        const actionStatus = isOpen ? "resolved" : "open";
+        const actionLabel = isOpen ? translate("importsPage.resolveException") : translate("importsPage.reopenException");
+        return `
           <tr class="bg-surface group hover:bg-surface-container-low transition-colors rounded-lg overflow-hidden">
-            <td class="py-4 px-4 font-bold text-primary rounded-l-lg">${batchFileNameMap.get(item.batch_id) || item.raw_payload?.source_file_name || `#EX-${item.id}`}</td>
+            <td class="py-4 px-4 font-bold text-primary rounded-l-lg">${escapeHtml(batchFileNameMap.get(item.batch_id) || item.raw_payload?.source_file_name || `#EX-${item.id}`)}</td>
             <td class="py-4 px-4 font-semibold text-on-surface">${escapeHtml(item.message || translate("common.noData"))}</td>
             <td class="py-4 px-4 text-on-surface-variant italic">${escapeHtml(item.exception_type || "-")}</td>
             <td class="py-4 px-4 font-bold text-primary">${item.row_number ?? "-"}</td>
-            <td class="py-4 px-4 rounded-r-lg">${createStatusPill(item.status || "open")}</td>
+            <td class="py-4 px-4 rounded-r-lg">
+              <div class="flex flex-col items-start gap-2">
+                ${createStatusPill(item.status || "open")}
+                <button type="button" class="text-xs font-bold text-primary hover:underline" data-import-exception-id="${item.id}" data-import-exception-status="${actionStatus}">
+                  ${escapeHtml(actionLabel)}
+                </button>
+              </div>
+            </td>
           </tr>
-        `,
-      )
+        `;
+      })
       .join("");
   }
 
@@ -3492,6 +3511,24 @@
         `;
       } else if (currentImportMode === "exceptions") {
         pendingTable.innerHTML = renderExceptionRows(pageRows, currentBatchFileNameMap);
+        qsa("[data-import-exception-id]", pendingTable).forEach((button) => {
+          button.addEventListener("click", async () => {
+            const exceptionId = button.getAttribute("data-import-exception-id");
+            const nextStatus = button.getAttribute("data-import-exception-status") || "resolved";
+            button.disabled = true;
+            try {
+              await api(`/import-exceptions/${exceptionId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: nextStatus }),
+              });
+              await refreshImportPanels();
+            } catch (error) {
+              alert(formatRequestError(error, translate("importsPage.exceptionUpdateFailed")));
+              button.disabled = false;
+            }
+          });
+        });
       } else {
         pendingTable.innerHTML = pageRows
           .map((order) => {

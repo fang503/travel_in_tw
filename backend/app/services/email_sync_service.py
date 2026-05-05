@@ -72,6 +72,8 @@ def _identify_platform(from_address: str) -> str | None:
         return "kkday"
     if "klook.com" in addr or "mail.klook.com" in addr:
         return "klook"
+    if "rezio.io" in addr or "rezio.com" in addr or "myrezio.com" in addr:
+        return "rezio"
     return None
 
 

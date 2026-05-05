@@ -268,6 +268,45 @@ def list_exceptions(db: Session, limit: int = 100) -> list[ImportException]:
     return list(db.scalars(select(ImportException).order_by(desc(ImportException.created_at)).limit(limit)))
 
 
+def update_import_exception_status(
+    db: Session,
+    exception_id: int,
+    *,
+    status: str,
+    note: str | None,
+    actor: str,
+) -> ImportException:
+    normalized_status = status.strip().lower()
+    if normalized_status not in {"open", "resolved", "ignored"}:
+        raise ValueError("异常状态仅支持 open、resolved、ignored")
+
+    item = db.get(ImportException, exception_id)
+    if item is None:
+        raise ValueError("导入异常不存在")
+
+    item.status = normalized_status
+    item.resolution_note = note
+    if normalized_status == "open":
+        item.resolved_by = None
+        item.resolved_at = None
+    else:
+        item.resolved_by = actor
+        item.resolved_at = datetime.utcnow()
+    db.add(
+        AuditLog(
+            actor=actor,
+            action="update_import_exception_status",
+            target_type="import_exception",
+            target_id=str(item.id),
+            detail={"status": normalized_status, "note": note},
+            message=f"更新导入异常 {item.id} 状态为 {normalized_status}",
+        )
+    )
+    db.commit()
+    db.refresh(item)
+    return item
+
+
 def list_task_runs(db: Session, limit: int = 100) -> list[TaskRun]:
     return list(db.scalars(select(TaskRun).order_by(desc(TaskRun.started_at)).limit(limit)))
 

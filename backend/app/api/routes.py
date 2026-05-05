@@ -40,7 +40,7 @@ from app.schemas.auth import (
 )
 from app.schemas.dashboard import DashboardOverviewResponse
 from app.schemas.import_batch import ImportBatchRead
-from app.schemas.import_exception import ImportExceptionRead
+from app.schemas.import_exception import ImportExceptionRead, ImportExceptionStatusUpdate
 from app.schemas.import_file import ImportFileRead
 from app.schemas.order import OrderRead
 from app.schemas.order_stats import OrderStatsOverviewResponse
@@ -81,6 +81,7 @@ from app.services.sync_service import (
     run_sync_for_account,
     run_sync_for_file,
     save_uploaded_import_file,
+    update_import_exception_status,
     update_platform_account,
 )
 from app.services.user_service import (
@@ -430,6 +431,25 @@ def get_import_exceptions(
     _: User = Depends(require_permission(PERMISSION_IMPORTS_MANAGE)),
 ) -> list[ImportExceptionRead]:
     return list_exceptions(db)
+
+
+@protected_router.patch("/import-exceptions/{exception_id}", response_model=ImportExceptionRead)
+def patch_import_exception(
+    exception_id: int,
+    payload: ImportExceptionStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission(PERMISSION_IMPORTS_MANAGE)),
+) -> ImportExceptionRead:
+    try:
+        return update_import_exception_status(
+            db,
+            exception_id,
+            status=payload.status,
+            note=payload.note,
+            actor=current_user.username,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @protected_router.get("/platform-accounts/{platform_account_id}/import-files", response_model=list[ImportFileRead])

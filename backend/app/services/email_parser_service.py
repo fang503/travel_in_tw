@@ -67,11 +67,39 @@ KLOOK_PATTERNS = {
     ],
 }
 
+REZIO_PATTERNS = {
+    "order_id": [
+        re.compile(r"訂單編號\s*[：:]\s*([A-Za-z0-9\-_]+)", re.IGNORECASE),
+        re.compile(r"订单编号\s*[：:]\s*([A-Za-z0-9\-_]+)", re.IGNORECASE),
+        re.compile(r"Order\s*(?:ID|Number|No\.?)\s*[：:]\s*([A-Za-z0-9\-_]+)", re.IGNORECASE),
+        re.compile(r"Booking\s*(?:ID|Number|No\.?)\s*[：:]\s*([A-Za-z0-9\-_]+)", re.IGNORECASE),
+        re.compile(r"通路訂單編號\s*[：:]\s*([A-Za-z0-9\-_]+)", re.IGNORECASE),
+    ],
+    "cancellation": [
+        re.compile(r"取消", re.IGNORECASE),
+        re.compile(r"cancel", re.IGNORECASE),
+    ],
+    "reschedule": [
+        re.compile(r"改期", re.IGNORECASE),
+        re.compile(r"更改.*(?:日期|時間|时间)", re.IGNORECASE),
+        re.compile(r"reschedule", re.IGNORECASE),
+        re.compile(r"modif", re.IGNORECASE),
+    ],
+    "supplement": [
+        re.compile(r"補充", re.IGNORECASE),
+        re.compile(r"补充", re.IGNORECASE),
+        re.compile(r"旅客資訊", re.IGNORECASE),
+        re.compile(r"旅客信息", re.IGNORECASE),
+        re.compile(r"Additional\s*Info", re.IGNORECASE),
+    ],
+}
+
 DATE_PATTERNS = [
     re.compile(
         r"(?:新(?:出發|出发|使用|旅行|旅遊|旅游)?日期|改期(?:至|为|為)?|更改(?:至|为|為)?|出發日期|出发日期|使用日期|Travel\s*Date|New\s*Date)\s*[：:\-]?\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2})",
         re.IGNORECASE,
     ),
+    re.compile(r"(?:更改|修改|變更|变更)(?:日期|時間|时间)\s*[：:\-]?\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2})", re.IGNORECASE),
     re.compile(r"(\d{4}[/-]\d{1,2}[/-]\d{1,2})\s*(?:出發|出发|使用|travel|departure)", re.IGNORECASE),
 ]
 PAX_PATTERNS = [
@@ -108,8 +136,10 @@ def extract_order_info_by_rules(
         patterns = KKDAY_PATTERNS
     elif platform == "klook":
         patterns = KLOOK_PATTERNS
+    elif platform == "rezio":
+        patterns = REZIO_PATTERNS
     else:
-        patterns = {**KKDAY_PATTERNS, **KLOOK_PATTERNS}
+        patterns = merge_platform_patterns(KKDAY_PATTERNS, KLOOK_PATTERNS, REZIO_PATTERNS)
     order_id = None
     for pattern in patterns.get("order_id", []):
         match = pattern.search(text)
@@ -154,6 +184,14 @@ def extract_order_info_by_rules(
         confidence=confidence,
         summary=summary,
     )
+
+
+def merge_platform_patterns(*platform_patterns: dict[str, list[re.Pattern[str]]]) -> dict[str, list[re.Pattern[str]]]:
+    merged: dict[str, list[re.Pattern[str]]] = {}
+    for item in platform_patterns:
+        for key, patterns in item.items():
+            merged.setdefault(key, []).extend(patterns)
+    return merged
 
 
 def extract_common_changes(text: str, event_type: str) -> dict[str, Any]:

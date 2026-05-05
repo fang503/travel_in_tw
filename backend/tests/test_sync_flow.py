@@ -77,6 +77,28 @@ def test_invalid_rows_enter_exception_pool(
     assert exceptions_resp.status_code == 200
     assert len(exceptions_resp.json()) >= 1
 
+    exception_id = exceptions_resp.json()[0]["id"]
+    resolve_resp = client.patch(
+        f"/api/import-exceptions/{exception_id}",
+        json={"status": "resolved", "note": "样例异常已确认"},
+        headers=auth_headers,
+    )
+    assert resolve_resp.status_code == 200
+    assert resolve_resp.json()["status"] == "resolved"
+    assert resolve_resp.json()["resolution_note"] == "样例异常已确认"
+    assert resolve_resp.json()["resolved_by"] == "admin"
+    assert resolve_resp.json()["resolved_at"] is not None
+
+    reopen_resp = client.patch(
+        f"/api/import-exceptions/{exception_id}",
+        json={"status": "open", "note": "重新检查"},
+        headers=auth_headers,
+    )
+    assert reopen_resp.status_code == 200
+    assert reopen_resp.json()["status"] == "open"
+    assert reopen_resp.json()["resolved_by"] is None
+    assert reopen_resp.json()["resolved_at"] is None
+
 
 def test_rezio_workbook_is_grouped_into_single_order(
     client: TestClient,
@@ -279,7 +301,8 @@ def test_duplicate_upload_remains_pending_and_can_sync_again(client: TestClient,
         headers=auth_headers,
     )
     account_id = create_resp.json()["id"]
-    payload = b"order no,customer name,product name\nU-001,Tester,Trip"
+    sample_path = Path(__file__).resolve().parents[1] / "kkday_orders.csv"
+    payload = sample_path.read_bytes()
 
     client.post(
         f"/api/platform-accounts/{account_id}/upload-order-file",
@@ -292,6 +315,7 @@ def test_duplicate_upload_remains_pending_and_can_sync_again(client: TestClient,
         headers=auth_headers,
     )
     assert first_sync.status_code == 200
+    assert first_sync.json()["created_orders"] == 3
 
     second_upload = client.post(
         f"/api/platform-accounts/{account_id}/upload-order-file",
@@ -313,6 +337,12 @@ def test_duplicate_upload_remains_pending_and_can_sync_again(client: TestClient,
     )
     assert second_sync.status_code == 200
     assert second_sync.json()["files_scanned"] == 2
+    assert second_sync.json()["created_orders"] == 0
+    assert second_sync.json()["updated_orders"] == 3
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    refreshed_files = {item["file_name"]: item for item in files_resp.json()}
+    assert refreshed_files[second_upload.json()["file_name"]]["processed"] is True
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
@@ -1042,6 +1072,30 @@ def test_email_ai_fallback_uses_saved_ai_preprocess_settings(
             "base_url": "https://ai.example.test/v1",
             "timeout_seconds": 123,
         }
+
+
+def test_rezio_email_rules_extract_order_change() -> None:
+    from app.services.email_parser_service import extract_order_info_by_rules
+
+    parsed = extract_order_info_by_rules(
+        "rezio",
+        "Rezio 訂單修改通知",
+        "\n".join(
+            [
+                "訂單編號：RZ260318XM0155",
+                "更改日期：2026/06/18",
+                "人數：2",
+                "航班編號：JL751",
+            ]
+        ),
+    )
+
+    assert parsed.platform == "rezio"
+    assert parsed.order_id == "RZ260318XM0155"
+    assert parsed.event_type == "order_change"
+    assert parsed.changes["travel_date"] == "2026-06-18"
+    assert parsed.changes["pax"] == 2
+    assert parsed.changes["flight_number"] == "JL751"
 
 
 def test_upload_can_use_ai_preprocess_when_switch_is_enabled(

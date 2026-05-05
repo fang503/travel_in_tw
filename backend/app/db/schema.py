@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Date, DateTime, Integer, String, inspect, text
+from sqlalchemy import Boolean, Column, Date, DateTime, Integer, String, Text, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.schema import CreateColumn
 
@@ -51,6 +51,12 @@ USER_SESSION_COMPAT_COLUMNS = [
     Column("ip_address", String(64), nullable=True),
 ]
 
+IMPORT_EXCEPTION_COMPAT_COLUMNS = [
+    Column("resolution_note", Text, nullable=True),
+    Column("resolved_by", String(64), nullable=True),
+    Column("resolved_at", DateTime, nullable=True),
+]
+
 
 def ensure_compatible_schema(engine: Engine) -> None:
     inspector = inspect(engine)
@@ -90,6 +96,14 @@ def ensure_compatible_schema(engine: Engine) -> None:
                     """
                 )
             )
+
+        if "import_exceptions" in table_names:
+            exception_columns = {column["name"] for column in inspector.get_columns("import_exceptions")}
+            for column in IMPORT_EXCEPTION_COMPAT_COLUMNS:
+                if column.name in exception_columns:
+                    continue
+                ddl = str(CreateColumn(column).compile(dialect=engine.dialect))
+                conn.execute(text(f"ALTER TABLE import_exceptions ADD COLUMN {ddl}"))
 
         if "users" in table_names:
             user_columns = {column["name"] for column in inspector.get_columns("users")}
