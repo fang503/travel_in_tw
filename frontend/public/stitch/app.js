@@ -109,7 +109,7 @@
         uploadHintTitle: "Click to upload or drag and drop",
         uploadHintSubtitle: "XLSX, CSV or XML files up to 25MB",
         recognitionTitle: "Neural Recognition Active",
-        progressLabel: "Database Entry Progress",
+        progressLabel: "Current Filter Summary",
         waitingTask: "Waiting for the next sync task",
         pendingOrdersTitle: "Pending/Received Orders",
         pendingOrdersSubtitle: "Real-time queue of incoming travel requests.",
@@ -124,7 +124,7 @@
         exceptionType: "Type",
         exceptionRow: "Row",
         pageSummary: "Page {current} of {total}",
-        uploadTime: "Uploaded",
+        uploadTime: "File Uploaded",
         noTodayIssueFiles: "No issue files processed today",
         noVisibleImportFiles: "No pending files or issue files for today",
         showingQueue: "Showing {shown} of {total} records. Use filters for specific timeframes or client accounts.",
@@ -324,13 +324,13 @@
       importsPage: {
         searchPlaceholder: "搜索订单、批次或文件...",
         title: "订单交换中心",
-        subtitle: "管理平台导出文件、同步任务与落库进度。",
+        subtitle: "管理平台导出文件、同步任务与当前筛选范围统计。",
         viewAuditLog: "查看审计日志",
         uploadTitle: "导入表格文件",
         uploadHintTitle: "点击上传或拖拽文件到此处",
         uploadHintSubtitle: "支持 XLSX、CSV 或 XML，文件大小不超过 25MB",
         recognitionTitle: "识别流程运行中",
-        progressLabel: "落库进度",
+        progressLabel: "当前筛选范围统计",
         waitingTask: "等待下一次同步任务执行",
         pendingOrdersTitle: "待处理 / 已接收订单",
         pendingOrdersSubtitle: "实时展示待入库订单、异常和批次处理结果。",
@@ -345,7 +345,7 @@
         exceptionType: "异常类型",
         exceptionRow: "行号",
         pageSummary: "第 {current} / {total} 页",
-        uploadTime: "上传时间",
+        uploadTime: "文件上传时间",
         noTodayIssueFiles: "今天暂无已处理的问题文件",
         noVisibleImportFiles: "当前没有待处理文件，也没有今天的问题文件",
         showingQueue: "当前显示 {shown} / 共 {total} 条记录，可通过筛选查看更具体的范围。",
@@ -540,7 +540,7 @@
         uploadHintTitle: "點擊上傳或拖曳檔案到此處",
         uploadHintSubtitle: "支援 XLSX、CSV 或 XML，檔案大小不超過 25MB",
         recognitionTitle: "識別流程運行中",
-        progressLabel: "入庫進度",
+        progressLabel: "目前篩選範圍統計",
         waitingTask: "等待下一次同步任務執行",
         pendingOrdersTitle: "待處理 / 已接收訂單",
         pendingOrdersSubtitle: "即時展示待入庫訂單、異常與批次處理結果。",
@@ -555,7 +555,7 @@
         exceptionType: "異常類型",
         exceptionRow: "行號",
         pageSummary: "第 {current} / {total} 頁",
-        uploadTime: "上傳時間",
+        uploadTime: "檔案上傳時間",
         noTodayIssueFiles: "今天暫無已處理的問題檔案",
         noVisibleImportFiles: "目前沒有待處理檔案，也沒有今天的問題檔案",
         showingQueue: "目前顯示 {shown} / 共 {total} 筆紀錄，可透過篩選查看更具體的範圍。",
@@ -691,7 +691,21 @@
     subtitle: "Upload platform order files, review importability, and run synchronization jobs.",
     viewAuditLog: "Import Activity",
     uploadTitle: "Upload Order Files",
-    recognitionTitle: "Import Pipeline Status",
+    uploadTargetAccount: "Upload Target Account",
+    uploadTargetHint: "Uploaded files are saved only to this account.",
+    viewAccountScope: "View Account Scope",
+    selectedAccountCount: "{count} accounts",
+    allAccountsSelected: "All accounts",
+    recognitionTitle: "Current Filter Summary",
+    lastSync: "Filter Range",
+    filesScanned: "Files",
+    createdOrders: "New",
+    updatedOrders: "Updated",
+    exceptionCount: "Exceptions",
+    summaryScope: "Scope: selected account and file upload time range.",
+    noAccountTask: "No sync task has run for the selected account.",
+    allUploadDates: "All upload dates",
+    noFilteredData: "No data in the current filter range.",
     pendingOrdersTitle: "Pending Imports / Issue Queue",
     pendingOrdersSubtitle: "Track uploaded files, import exceptions, and the latest received orders.",
     exportExcel: "Refresh Queue",
@@ -713,7 +727,21 @@
     subtitle: "上传平台订单文件，检查可导入性，并执行同步任务。",
     viewAuditLog: "导入动态",
     uploadTitle: "上传订单文件",
-    recognitionTitle: "导入流程状态",
+    uploadTargetAccount: "上传目标账号",
+    uploadTargetHint: "上传文件只会归属到这个账号。",
+    viewAccountScope: "查看账号范围",
+    selectedAccountCount: "已选 {count} 个账号",
+    allAccountsSelected: "全部账号",
+    recognitionTitle: "当前筛选范围统计",
+    lastSync: "筛选范围",
+    filesScanned: "文件数",
+    createdOrders: "新增",
+    updatedOrders: "更新",
+    exceptionCount: "异常",
+    summaryScope: "统计口径：当前选中平台账号 + 文件上传时间范围。",
+    noAccountTask: "当前账号还没有执行过同步任务。",
+    allUploadDates: "全部文件上传时间",
+    noFilteredData: "当前筛选范围内暂无数据。",
     pendingOrdersTitle: "待导入 / 异常队列",
     pendingOrdersSubtitle: "集中查看上传文件、导入异常和最新接收订单。",
     exportExcel: "刷新队列",
@@ -735,7 +763,21 @@
     subtitle: "上傳平台訂單檔案，檢查可匯入性，並執行同步任務。",
     viewAuditLog: "匯入動態",
     uploadTitle: "上傳訂單檔案",
-    recognitionTitle: "匯入流程狀態",
+    uploadTargetAccount: "上傳目標帳號",
+    uploadTargetHint: "上傳檔案只會歸屬到這個帳號。",
+    viewAccountScope: "查看帳號範圍",
+    selectedAccountCount: "已選 {count} 個帳號",
+    allAccountsSelected: "全部帳號",
+    recognitionTitle: "目前篩選範圍統計",
+    lastSync: "篩選範圍",
+    filesScanned: "檔案數",
+    createdOrders: "新增",
+    updatedOrders: "更新",
+    exceptionCount: "異常",
+    summaryScope: "統計口徑：目前選中平台帳號 + 檔案上傳時間範圍。",
+    noAccountTask: "目前帳號尚未執行過同步任務。",
+    allUploadDates: "全部檔案上傳時間",
+    noFilteredData: "目前篩選範圍內暫無資料。",
     pendingOrdersTitle: "待匯入 / 異常佇列",
     pendingOrdersSubtitle: "集中查看上傳檔案、匯入異常與最新接收訂單。",
     exportExcel: "重新整理佇列",
@@ -1089,6 +1131,26 @@
     noAccounts: "No email accounts configured yet.",
     generateReminders: "Generate Reminders",
     compose: "Compose",
+    composeDialogTitle: "Compose Email",
+    composeDialogBody: "Create a custom outbound email and keep it in the outbox for tracking.",
+    composeAccount: "Sending Account",
+    composeTo: "Recipient",
+    composeCc: "CC",
+    composeSubject: "Subject",
+    composeMessage: "Message",
+    composeToPlaceholder: "customer@example.com",
+    composeCcPlaceholder: "Optional, separate multiple addresses with commas",
+    composeSubjectPlaceholder: "Enter email subject",
+    composeMessagePlaceholder: "Write the email body...",
+    composeSaveDraft: "Save Draft",
+    composeSendNow: "Send Now",
+    composeValidation: "Sending account, recipient, subject, and message are required.",
+    composeDraftSavedTitle: "Draft saved",
+    composeDraftSavedBody: "The email has been added to the outbox as a draft.",
+    composeSendCompletedTitle: "Email sent",
+    composeSendCompletedBody: "The email has been sent and recorded in the outbox.",
+    composeSendFailedTitle: "Email not sent",
+    composeNoAccountBody: "Configure an email account before composing outbound mail.",
     emailAccounts: "Email Accounts",
     addAccount: "Add Account",
     addEmailAccount: "Add Email Account",
@@ -1150,7 +1212,20 @@
     allOutboxStatus: "All Status",
     noAccountConfigured: "No email account configured",
     inboxSyncCompleted: "Inbox sync completed: {synced} new, {parsed} parsed, {matched} matched",
+    inboxSyncToastTitle: "Inbox sync completed",
+    inboxSyncToastBody: "Latest mailbox data has been imported and analyzed.",
+    inboxSyncToastSynced: "New",
+    inboxSyncToastParsed: "Parsed",
+    inboxSyncToastMatched: "Matched",
     outboxSyncCompleted: "Sent mail sync completed: {synced} new records",
+    outboxSyncToastTitle: "Sent mail synced",
+    outboxSyncToastBody: "Sent mailbox records have been refreshed.",
+    outboxSyncToastSynced: "New records",
+    reminderConfirmTitle: "Generate travel reminders?",
+    reminderConfirmBody: "The system will create reminder emails for upcoming orders using the selected account.",
+    reminderConfirmCancel: "Cancel",
+    reminderConfirmAction: "Generate",
+    reminderGeneratedTitle: "Reminders generated",
     syncFailed: "Sync failed",
     approveFailed: "Approve failed",
     rejectFailed: "Reject failed",
@@ -1213,6 +1288,26 @@
     noAccounts: "暂无邮箱账号配置。",
     generateReminders: "生成出行提醒",
     compose: "撰写",
+    composeDialogTitle: "撰写邮件",
+    composeDialogBody: "创建一封自定义外发邮件，并保留在发件箱中便于追踪。",
+    composeAccount: "发件账号",
+    composeTo: "收件人",
+    composeCc: "抄送",
+    composeSubject: "主题",
+    composeMessage: "正文",
+    composeToPlaceholder: "customer@example.com",
+    composeCcPlaceholder: "可选，多个地址用逗号分隔",
+    composeSubjectPlaceholder: "填写邮件主题",
+    composeMessagePlaceholder: "填写邮件正文...",
+    composeSaveDraft: "保存草稿",
+    composeSendNow: "立即发送",
+    composeValidation: "发件账号、收件人、主题和正文不能为空。",
+    composeDraftSavedTitle: "草稿已保存",
+    composeDraftSavedBody: "邮件已作为草稿加入发件箱。",
+    composeSendCompletedTitle: "邮件已发送",
+    composeSendCompletedBody: "邮件已完成发送，并记录在发件箱中。",
+    composeSendFailedTitle: "邮件未发送",
+    composeNoAccountBody: "请先配置邮箱账号，再撰写外发邮件。",
     emailAccounts: "邮箱账号",
     addAccount: "添加账号",
     addEmailAccount: "添加邮箱账号",
@@ -1274,7 +1369,20 @@
     allOutboxStatus: "全部状态",
     noAccountConfigured: "尚未配置邮箱账号",
     inboxSyncCompleted: "收件箱同步完成：新增 {synced} 封，解析 {parsed} 封，匹配 {matched} 条",
+    inboxSyncToastTitle: "收件同步完成",
+    inboxSyncToastBody: "最新邮箱数据已完成导入与解析。",
+    inboxSyncToastSynced: "新增",
+    inboxSyncToastParsed: "解析",
+    inboxSyncToastMatched: "匹配",
     outboxSyncCompleted: "已发送邮件同步完成：新增 {synced} 条",
+    outboxSyncToastTitle: "已发送邮件同步完成",
+    outboxSyncToastBody: "发件箱记录已刷新。",
+    outboxSyncToastSynced: "新增记录",
+    reminderConfirmTitle: "生成出行提醒？",
+    reminderConfirmBody: "系统将使用当前选中账号，为即将出行的订单生成提醒邮件。",
+    reminderConfirmCancel: "取消",
+    reminderConfirmAction: "生成提醒",
+    reminderGeneratedTitle: "出行提醒已生成",
     syncFailed: "同步失败",
     approveFailed: "批准失败",
     rejectFailed: "驳回失败",
@@ -1337,6 +1445,26 @@
     noAccounts: "尚未設定信箱帳號。",
     generateReminders: "產生出行提醒",
     compose: "撰寫",
+    composeDialogTitle: "撰寫郵件",
+    composeDialogBody: "建立一封自訂外發郵件，並保留在寄件匣中便於追蹤。",
+    composeAccount: "寄件帳號",
+    composeTo: "收件人",
+    composeCc: "副本",
+    composeSubject: "主旨",
+    composeMessage: "內文",
+    composeToPlaceholder: "customer@example.com",
+    composeCcPlaceholder: "選填，多個地址請用逗號分隔",
+    composeSubjectPlaceholder: "填寫郵件主旨",
+    composeMessagePlaceholder: "填寫郵件內文...",
+    composeSaveDraft: "儲存草稿",
+    composeSendNow: "立即發送",
+    composeValidation: "寄件帳號、收件人、主旨與內文不得為空。",
+    composeDraftSavedTitle: "草稿已儲存",
+    composeDraftSavedBody: "郵件已作為草稿加入寄件匣。",
+    composeSendCompletedTitle: "郵件已發送",
+    composeSendCompletedBody: "郵件已完成發送，並記錄在寄件匣中。",
+    composeSendFailedTitle: "郵件未發送",
+    composeNoAccountBody: "請先設定信箱帳號，再撰寫外發郵件。",
     emailAccounts: "信箱帳號",
     addAccount: "新增帳號",
     addEmailAccount: "新增信箱帳號",
@@ -1398,7 +1526,20 @@
     allOutboxStatus: "全部狀態",
     noAccountConfigured: "尚未設定信箱帳號",
     inboxSyncCompleted: "收件匣同步完成：新增 {synced} 封，解析 {parsed} 封，匹配 {matched} 筆",
+    inboxSyncToastTitle: "收件同步完成",
+    inboxSyncToastBody: "最新信箱資料已完成匯入與解析。",
+    inboxSyncToastSynced: "新增",
+    inboxSyncToastParsed: "解析",
+    inboxSyncToastMatched: "匹配",
     outboxSyncCompleted: "已發送郵件同步完成：新增 {synced} 筆",
+    outboxSyncToastTitle: "已發送郵件同步完成",
+    outboxSyncToastBody: "寄件匣記錄已重新整理。",
+    outboxSyncToastSynced: "新增記錄",
+    reminderConfirmTitle: "產生出行提醒？",
+    reminderConfirmBody: "系統將使用目前選中帳號，為即將出行的訂單產生提醒郵件。",
+    reminderConfirmCancel: "取消",
+    reminderConfirmAction: "產生提醒",
+    reminderGeneratedTitle: "出行提醒已產生",
     syncFailed: "同步失敗",
     approveFailed: "核准失敗",
     rejectFailed: "駁回失敗",
@@ -1511,6 +1652,9 @@
     qsa("[data-kpi-value], [data-fulfillment-kpi-value]", scope).forEach((metric) => {
       const card = metric.closest("article, section, div");
       if (card && main.contains(card)) {
+        if (metric.matches("[data-fulfillment-kpi-value]") && card.classList.contains("fulfillment-kpi-value-ring")) {
+          return;
+        }
         addClasses(card, "stitch-ui-metric-card");
       }
     });
@@ -3177,6 +3321,10 @@
       .join("");
   }
 
+  function getAccountLabel(account) {
+    return `${account.source_platform} / ${account.name}`;
+  }
+
   function renderImportFileList(files, accountId) {
     if (!files.length) {
       return `
@@ -3198,11 +3346,12 @@
         const summary = item.analysis_summary
           ? `<p class="mt-1 text-[11px] leading-5 text-on-surface-variant break-words">${escapeHtml(item.analysis_summary)}</p>`
           : "";
+        const targetAccountId = item.platform_account_id || accountId;
         const action = item.processed
           ? `<span class="ml-4 shrink-0 stitch-ui-import-action stitch-ui-import-action-success">${translate("common.processed")}</span>`
           : item.analysis_status === "unimportable"
             ? `<button data-show-import-analysis="${escapeHtml(item.file_name)}" class="ml-4 shrink-0 stitch-ui-import-action stitch-ui-import-action-danger">${getImportUiText("cannotImport")}</button>`
-            : `<button data-run-sync-file="${escapeHtml(item.file_name)}" data-platform-account-id="${accountId}" class="ml-4 shrink-0 stitch-ui-import-action stitch-ui-import-action-primary">${getImportUiText("importAction")}</button>`;
+            : `<button data-run-sync-file="${escapeHtml(item.file_name)}" data-platform-account-id="${targetAccountId}" class="ml-4 shrink-0 stitch-ui-import-action stitch-ui-import-action-primary">${getImportUiText("importAction")}</button>`;
         return `
           <div class="flex items-center justify-between p-4 bg-surface-container-low rounded-lg">
             <div class="flex items-center gap-3 min-w-0">
@@ -3265,11 +3414,20 @@
       }
     }
 
-    const progressCard = qsa(".bg-primary.text-on-primary")[0];
+    const progressCard = qs("[data-import-summary-card]");
     if (progressCard) {
       setText("h3", translate("importsPage.recognitionTitle"), progressCard);
-      const labels = qsa("span.text-sm.font-medium", progressCard);
-      if (labels[0]) labels[0].textContent = translate("importsPage.progressLabel");
+      const summaryLabels = [
+        ["[data-import-summary-time-label]", "importsPage.lastSync"],
+        ["[data-import-summary-files-label]", "importsPage.filesScanned"],
+        ["[data-import-summary-created-label]", "importsPage.createdOrders"],
+        ["[data-import-summary-updated-label]", "importsPage.updatedOrders"],
+        ["[data-import-summary-exceptions-label]", "importsPage.exceptionCount"],
+        ["[data-import-summary-scope]", "importsPage.summaryScope"],
+      ];
+      summaryLabels.forEach(([selector, key]) => {
+        setText(selector, translate(key), progressCard);
+      });
     }
 
     const pendingSection = qsa(".col-span-12.lg\\:col-span-7.bg-surface-container-lowest")[0];
@@ -3325,7 +3483,8 @@
     }
 
     let controls = document.getElementById("stitch-import-controls");
-    const previousAccountValue = document.getElementById("stitch-account-select")?.value || String(accounts[0]?.id || "");
+    const previousUploadTargetValue = document.getElementById("stitch-upload-account-select")?.value || String(accounts[0]?.id || "");
+    const previousScopeValues = qsa("[data-import-account-scope]:checked").map((item) => item.value);
     const previousUploadDateFrom = document.getElementById("stitch-import-upload-date-from")?.value || "";
     const previousUploadDateTo = document.getElementById("stitch-import-upload-date-to")?.value || "";
     if (headingBar) {
@@ -3341,7 +3500,15 @@
       }
       controls.className = "stitch-ui-import-toolbar";
       controls.innerHTML = `
-        <select id="stitch-account-select" class="bg-surface-container-lowest text-on-surface px-4 py-2.5 rounded-md font-semibold text-sm border border-outline-variant/20"></select>
+        <div class="stitch-ui-import-account-scope" data-import-account-scope-shell>
+          <button type="button" class="stitch-ui-import-account-scope-button" data-import-account-scope-toggle>
+            <span class="material-symbols-outlined text-lg">account_tree</span>
+            <span class="text-sm font-medium text-slate-700">${translate("importsPage.viewAccountScope")}</span>
+            <strong data-import-account-scope-summary>${translate("importsPage.allAccountsSelected")}</strong>
+            <span class="material-symbols-outlined text-lg">expand_more</span>
+          </button>
+          <div class="stitch-ui-import-account-scope-menu" data-import-account-scope-menu hidden></div>
+        </div>
         <div class="stitch-ui-filter-shell stitch-ui-import-date-shell" data-import-date-shell>
           <span class="material-symbols-outlined text-lg">calendar_today</span>
           <label class="text-sm font-medium text-slate-700" for="stitch-import-upload-date-from">${translate("importsPage.uploadTime")}</label>
@@ -3356,17 +3523,56 @@
       `;
     }
 
-    const accountSelect = qs("#stitch-account-select");
+    const scopeMenu = qs("[data-import-account-scope-menu]");
+    const scopeToggle = qs("[data-import-account-scope-toggle]");
+    const scopeSummary = qs("[data-import-account-scope-summary]");
     const uploadDateFromInput = qs("#stitch-import-upload-date-from");
     const uploadDateToInput = qs("#stitch-import-upload-date-to");
     const refreshLabel = qs('[data-role="refresh-label"]');
     if (refreshLabel) {
       refreshLabel.textContent = translate("common.refresh");
     }
-    if (accountSelect) {
-      accountSelect.innerHTML = createAccountOptions(accounts);
-      if (accounts.some((item) => String(item.id) === String(previousAccountValue))) {
-        accountSelect.value = String(previousAccountValue);
+    if (scopeMenu) {
+      const selectedValues = previousScopeValues.length ? new Set(previousScopeValues) : new Set(accounts.map((item) => String(item.id)));
+      scopeMenu.innerHTML = accounts
+        .map((account) => `
+          <label class="stitch-ui-import-account-scope-option">
+            <input type="checkbox" data-import-account-scope value="${account.id}" ${selectedValues.has(String(account.id)) ? "checked" : ""} />
+            <span>${escapeHtml(getAccountLabel(account))}</span>
+          </label>
+        `)
+        .join("");
+    }
+    let uploadAccountSelect = null;
+    let uploadTargetHint = null;
+    if (uploadCard) {
+      let uploadTargetShell = qs("[data-upload-target-account-shell]", uploadCard);
+      if (!uploadTargetShell) {
+        uploadTargetShell = document.createElement("div");
+        uploadTargetShell.setAttribute("data-upload-target-account-shell", "");
+        uploadTargetShell.className = "mb-5 rounded-lg border border-outline-variant/20 bg-surface-container-low/60 p-4";
+        const title = qs("h3", uploadCard);
+        if (title) {
+          title.insertAdjacentElement("afterend", uploadTargetShell);
+        } else {
+          uploadCard.prepend(uploadTargetShell);
+        }
+      }
+      uploadTargetShell.innerHTML = `
+        <label class="mb-2 flex items-center gap-2 text-sm font-bold text-on-surface" for="stitch-upload-account-select">
+          <span class="material-symbols-outlined text-base text-primary">upload</span>
+          ${translate("importsPage.uploadTargetAccount")}
+        </label>
+        <select id="stitch-upload-account-select" class="w-full rounded-md border border-outline-variant/20 bg-surface-container-lowest px-3 py-2 text-sm font-semibold text-on-surface"></select>
+        <p class="mt-2 text-[11px] leading-5 text-on-surface-variant" data-upload-target-hint>${translate("importsPage.uploadTargetHint")}</p>
+      `;
+      uploadAccountSelect = qs("#stitch-upload-account-select", uploadTargetShell);
+      uploadTargetHint = qs("[data-upload-target-hint]", uploadTargetShell);
+      if (uploadAccountSelect) {
+        uploadAccountSelect.innerHTML = createAccountOptions(accounts);
+        if (accounts.some((item) => String(item.id) === String(previousUploadTargetValue))) {
+          uploadAccountSelect.value = String(previousUploadTargetValue);
+        }
       }
     }
     const pendingSection = qsa(".col-span-12.lg\\:col-span-7.bg-surface-container-lowest")[0];
@@ -3384,6 +3590,7 @@
     let currentBatchFileNameMap = new Map();
     let currentBatchMetaMap = new Map();
     let currentUploadTimeByFileName = new Map();
+    let allBatchRows = [];
     const importPageSize = 6;
 
     function showNoAccountState() {
@@ -3400,9 +3607,12 @@
           </div>
         `;
       }
-      if (accountSelect) {
-        accountSelect.innerHTML = `<option value="">${translate("common.noAccounts")}</option>`;
-        accountSelect.disabled = true;
+      if (scopeMenu) {
+        scopeMenu.innerHTML = "";
+      }
+      if (uploadAccountSelect) {
+        uploadAccountSelect.innerHTML = `<option value="">${translate("common.noAccounts")}</option>`;
+        uploadAccountSelect.disabled = true;
       }
       const refreshButton = qs("#stitch-refresh-imports");
       if (refreshButton) {
@@ -3611,6 +3821,46 @@
       applyEnterpriseComponentSkin(pendingFooter);
     }
 
+    function getUploadRangeLabel(startValue, endValue) {
+      if (startValue && endValue) {
+        return `${startValue} - ${endValue}`;
+      }
+      if (startValue) {
+        return `${startValue} ${currentLanguage === "en" ? "onward" : "起"}`;
+      }
+      if (endValue) {
+        return `${currentLanguage === "en" ? "Until" : "截至"} ${endValue}`;
+      }
+      return translate("importsPage.allUploadDates");
+    }
+
+    function renderFilteredImportSummary({ batches, exceptions, orders, startValue, endValue }) {
+      const summaryTime = qs("[data-import-summary-time]");
+      const summaryFiles = qs("[data-import-summary-files]");
+      const summaryCreated = qs("[data-import-summary-created]");
+      const summaryUpdated = qs("[data-import-summary-updated]");
+      const summaryExceptions = qs("[data-import-summary-exceptions]");
+      const summaryMessage = qs("[data-import-summary-message]");
+      const createdTotal = batches.reduce((total, item) => total + Number(item.success_count || 0), 0);
+      const updatedTotal = batches.reduce((total, item) => total + Number(item.update_count || 0), 0);
+
+      if (summaryTime) {
+        summaryTime.textContent = getUploadRangeLabel(startValue, endValue);
+      }
+      if (summaryFiles) summaryFiles.textContent = String(batches.length);
+      if (summaryCreated) summaryCreated.textContent = String(createdTotal);
+      if (summaryUpdated) summaryUpdated.textContent = String(updatedTotal);
+      if (summaryExceptions) summaryExceptions.textContent = String(exceptions.length);
+      if (summaryMessage) {
+        const totalRows = batches.length + exceptions.length + orders.length;
+        const message = totalRows ? translate("importsPage.summaryScope") : translate("importsPage.noFilteredData");
+        summaryMessage.innerHTML = `
+          <span class="material-symbols-outlined text-xs" data-icon="filter_alt">filter_alt</span>
+          ${escapeHtml(message)}
+        `;
+      }
+    }
+
     function applyImportFilters({ resetPage = true } = {}) {
       const selectedUploadStart = uploadDateFromInput?.value || "";
       const selectedUploadEnd = uploadDateToInput?.value || "";
@@ -3619,7 +3869,7 @@
         isWithinUploadDateRange(item.uploaded_at || item.created_at, selectedUploadStart, selectedUploadEnd),
       );
       if (uploadList) {
-        uploadList.innerHTML = renderImportFileList(currentUploadFiles, accountSelect?.value || accounts[0]?.id);
+        uploadList.innerHTML = renderImportFileList(currentUploadFiles, uploadAccountSelect?.value || accounts[0]?.id);
       }
 
       const filteredExceptions = allExceptionRows.filter((item) =>
@@ -3628,6 +3878,16 @@
       const filteredOrders = allOrderRows.filter((item) =>
         isWithinUploadDateRange(getImportRowUploadTime(item, "orders"), selectedUploadStart, selectedUploadEnd),
       );
+      const filteredBatches = allBatchRows.filter((item) =>
+        isWithinUploadDateRange(getImportRowUploadTime({ batch_id: item.id, raw_payload: { source_file_name: item.file_name }, created_at: item.created_at }, "exceptions"), selectedUploadStart, selectedUploadEnd),
+      );
+      renderFilteredImportSummary({
+        batches: filteredBatches,
+        exceptions: filteredExceptions,
+        orders: filteredOrders,
+        startValue: selectedUploadStart,
+        endValue: selectedUploadEnd,
+      });
       currentImportMode = filteredExceptions.length ? "exceptions" : "orders";
       currentImportRows = currentImportMode === "exceptions" ? filteredExceptions : filteredOrders;
 
@@ -3660,25 +3920,57 @@
       renderImportPagination();
     }
 
-    async function loadImportFiles(accountId) {
-      if (!accountId) return;
-      const files = await api(`/platform-accounts/${accountId}/import-files`);
-      allUploadFiles = selectVisibleImportFiles(files);
+    function getSelectedScopeAccountIds() {
+      const selected = qsa("[data-import-account-scope]:checked").map((input) => input.value);
+      if (selected.length) {
+        return selected;
+      }
+      return accounts.map((account) => String(account.id));
+    }
+
+    function updateScopeSummary() {
+      if (!scopeSummary) return;
+      const selectedCount = getSelectedScopeAccountIds().length;
+      scopeSummary.textContent = selectedCount === accounts.length
+        ? translate("importsPage.allAccountsSelected")
+        : translate("importsPage.selectedAccountCount", { count: selectedCount });
+    }
+
+    async function loadImportFiles(accountIds) {
+      const ids = Array.isArray(accountIds) ? accountIds : [accountIds].filter(Boolean);
+      if (!ids.length) {
+        allUploadFiles = [];
+        return;
+      }
+      const filesByAccount = await Promise.all(
+        ids.map(async (accountId) => {
+          const files = await api(`/platform-accounts/${accountId}/import-files`);
+          return files.map((item) => ({ ...item, platform_account_id: Number(accountId) }));
+        }),
+      );
+      allUploadFiles = selectVisibleImportFiles(filesByAccount.flat());
     }
 
     async function refreshImportPanels() {
-      const accountId = accountSelect?.value || accounts[0]?.id;
-      if (!accountId) return;
-      const normalizedAccountId = Number(accountId);
+      const scopeAccountIds = getSelectedScopeAccountIds();
+      if (!scopeAccountIds.length) return;
 
-      const [latestBatches, latestExceptions, latestTasks, latestOrders] = await Promise.all([
-        api("/import-batches"),
-        api("/import-exceptions"),
-        api("/task-runs"),
-        api(`/orders?platform_account_id=${normalizedAccountId}`),
-      ]);
+      const perAccountData = await Promise.all(
+        scopeAccountIds.map(async (accountId) => {
+          const accountParams = `platform_account_id=${encodeURIComponent(String(accountId))}`;
+          const [batches, exceptions, orders] = await Promise.all([
+            api(`/import-batches?${accountParams}`),
+            api(`/import-exceptions?${accountParams}`),
+            api(`/orders?platform_account_id=${encodeURIComponent(String(accountId))}`),
+          ]);
+          return { batches, exceptions, orders };
+        }),
+      );
+      const latestBatches = perAccountData.flatMap((item) => item.batches);
+      const latestExceptions = perAccountData.flatMap((item) => item.exceptions);
+      const latestOrders = perAccountData.flatMap((item) => item.orders);
 
-      await loadImportFiles(accountId);
+      await loadImportFiles(scopeAccountIds);
       currentUploadTimeByFileName = buildUploadTimeMap(allUploadFiles);
       currentBatchFileNameMap = new Map(latestBatches.map((item) => [item.id, item.file_name]));
       currentBatchMetaMap = new Map(
@@ -3691,24 +3983,11 @@
         ]),
       );
 
-      const progressValue = qs(".bg-primary .text-2xl.font-extrabold");
-      const progressBar = qs(".bg-primary .bg-white.h-full");
-      const processHint = qs(".bg-primary p.text-xs.opacity-80");
-      const totalFiles = Math.max(latestBatches.length, 1);
-      const completed = latestBatches.filter((item) => item.status === "completed").length;
-      const percent = Math.round((completed / totalFiles) * 100);
-
-      if (progressValue) progressValue.textContent = `${percent}%`;
-      if (progressBar) progressBar.style.width = `${percent}%`;
-      if (processHint) {
-        processHint.textContent = latestTasks[0]?.message || translate("importsPage.waitingTask");
-      }
-
       const scopedExceptions = latestExceptions
-        .filter((item) => item.platform_account_id === normalizedAccountId)
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       const scopedOrders = latestOrders.sort((a, b) => new Date(b.updated_at || b.booked_at || 0) - new Date(a.updated_at || a.booked_at || 0));
 
+      allBatchRows = latestBatches;
       allExceptionRows = scopedExceptions;
       allOrderRows = scopedOrders;
 
@@ -3716,7 +3995,7 @@
     }
 
     async function uploadSelectedFile(file) {
-      const accountId = accountSelect?.value || accounts[0]?.id;
+      const accountId = uploadAccountSelect?.value || accounts[0]?.id;
       if (!accountId || !file) return;
       const formData = new FormData();
       formData.append("file", file);
@@ -3819,9 +4098,34 @@
       }
     };
 
-    if (accountSelect && !accountSelect.dataset.bound) {
-      accountSelect.dataset.bound = "true";
-      accountSelect.addEventListener("change", refreshImportPanels);
+    if (scopeToggle && !scopeToggle.dataset.bound) {
+      scopeToggle.dataset.bound = "true";
+      scopeToggle.addEventListener("click", () => {
+        if (scopeMenu) {
+          scopeMenu.hidden = !scopeMenu.hidden;
+        }
+      });
+    }
+
+    qsa("[data-import-account-scope]").forEach((input) => {
+      if (input.dataset.bound) return;
+      input.dataset.bound = "true";
+      input.addEventListener("change", async () => {
+        updateScopeSummary();
+        await refreshImportPanels();
+      });
+    });
+
+    if (uploadAccountSelect && !uploadAccountSelect.dataset.bound) {
+      uploadAccountSelect.dataset.bound = "true";
+      uploadAccountSelect.addEventListener("change", () => {
+        if (uploadTargetHint) {
+          const account = accounts.find((item) => String(item.id) === String(uploadAccountSelect.value));
+          uploadTargetHint.textContent = account
+            ? `${translate("importsPage.uploadTargetHint")} ${getAccountLabel(account)}`
+            : translate("importsPage.uploadTargetHint");
+        }
+      });
     }
 
     if (uploadDateFromInput && !uploadDateFromInput.dataset.bound) {
@@ -3843,6 +4147,8 @@
       queueRefreshButton.addEventListener("click", refreshImportPanels);
     }
 
+    updateScopeSummary();
+    uploadAccountSelect?.dispatchEvent(new Event("change"));
     await refreshImportPanels();
   }
 
@@ -7691,6 +7997,7 @@ async function hydrateOrderStats() {
     const syncBtn = qs("#email-sync-btn");
     const syncSentBtn = qs("#outbox-sync-btn");
     const generateBtn = qs("#generate-reminders-btn");
+    const composeBtn = qs("#compose-email-btn");
     const accountForm = qs("#email-account-form");
     const accountFormTitle = qs("#account-form-title");
     const accountResult = qs("#account-test-result");
@@ -7785,6 +8092,265 @@ async function hydrateOrderStats() {
         return "";
       }
       return searchInput.value.trim();
+    }
+
+    function showEmailSyncToast({ tone = "success", title, body, metrics = [] }) {
+      let viewport = qs("[data-email-sync-toast-viewport]");
+      if (!viewport) {
+        viewport = document.createElement("div");
+        viewport.dataset.emailSyncToastViewport = "true";
+        viewport.setAttribute("aria-live", "polite");
+        viewport.setAttribute("aria-atomic", "true");
+        document.body.appendChild(viewport);
+      }
+
+      const toast = document.createElement("section");
+      toast.className = `stitch-ui-email-sync-toast is-${tone}`;
+      toast.setAttribute("role", tone === "danger" ? "alert" : "status");
+      const icon = tone === "danger" ? "error" : tone === "warning" ? "info" : "mark_email_read";
+      const metricMarkup = metrics.length
+        ? `<div class="stitch-ui-email-sync-toast-metrics">${metrics.map((metric) => `
+            <div>
+              <span>${escapeHtml(metric.label)}</span>
+              <strong>${escapeHtml(metric.value)}</strong>
+            </div>
+          `).join("")}</div>`
+        : "";
+      toast.innerHTML = `
+        <div class="stitch-ui-email-sync-toast-icon">
+          <span class="material-symbols-outlined">${icon}</span>
+        </div>
+        <div class="stitch-ui-email-sync-toast-copy">
+          <h4>${escapeHtml(title)}</h4>
+          ${body ? `<p>${escapeHtml(body)}</p>` : ""}
+          ${metricMarkup}
+        </div>
+        <button type="button" class="stitch-ui-email-sync-toast-close" aria-label="Close">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      `;
+      viewport.replaceChildren(toast);
+      requestAnimationFrame(() => toast.classList.add("is-visible"));
+      const closeToast = () => {
+        toast.classList.remove("is-visible");
+        window.setTimeout(() => {
+          if (toast.parentElement === viewport) {
+            toast.remove();
+          }
+        }, 220);
+      };
+      qs(".stitch-ui-email-sync-toast-close", toast)?.addEventListener("click", closeToast);
+      window.setTimeout(closeToast, tone === "success" ? 5200 : 7200);
+    }
+
+    function showEmailConfirmDialog({ title, body, confirmLabel, cancelLabel }) {
+      return new Promise((resolve) => {
+        const existing = qs("[data-email-confirm-backdrop]");
+        existing?.remove();
+
+        const panel = document.createElement("div");
+        panel.dataset.emailConfirmBackdrop = "true";
+        panel.className = "stitch-ui-email-confirm-backdrop";
+        panel.innerHTML = `
+          <section class="stitch-ui-email-confirm" role="dialog" aria-modal="true" aria-labelledby="email-confirm-title">
+            <div class="stitch-ui-email-confirm-icon">
+              <span class="material-symbols-outlined">notifications_active</span>
+            </div>
+            <div class="stitch-ui-email-confirm-copy">
+              <h4 id="email-confirm-title">${escapeHtml(title)}</h4>
+              <p>${escapeHtml(body)}</p>
+            </div>
+            <div class="stitch-ui-email-confirm-actions">
+              <button type="button" class="stitch-ui-btn" data-email-confirm-cancel>${escapeHtml(cancelLabel)}</button>
+              <button type="button" class="stitch-ui-btn stitch-ui-btn-primary" data-email-confirm-action>${escapeHtml(confirmLabel)}</button>
+            </div>
+          </section>
+        `;
+        document.body.appendChild(panel);
+        const cleanup = (value) => {
+          panel.classList.remove("is-visible");
+          window.setTimeout(() => panel.remove(), 180);
+          resolve(value);
+        };
+        requestAnimationFrame(() => panel.classList.add("is-visible"));
+        qs("[data-email-confirm-cancel]", panel)?.addEventListener("click", () => cleanup(false));
+        qs("[data-email-confirm-action]", panel)?.addEventListener("click", () => cleanup(true));
+        panel.addEventListener("click", (event) => {
+          if (event.target === panel) {
+            cleanup(false);
+          }
+        });
+        const handleKeydown = (event) => {
+          if (!panel.isConnected) {
+            document.removeEventListener("keydown", handleKeydown);
+            return;
+          }
+          if (event.key === "Escape") {
+            document.removeEventListener("keydown", handleKeydown);
+            cleanup(false);
+          }
+        };
+        document.addEventListener("keydown", handleKeydown);
+      });
+    }
+
+    function getDefaultComposeAccountId() {
+      return outboxAccountFilter?.value || accountFilter?.value || emailAccounts[0]?.id || "";
+    }
+
+    function parseAddressList(value) {
+      return String(value || "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+
+    function buildComposeAccountOptions(selectedAccountId) {
+      return emailAccounts
+        .map((account) => {
+          const label = account.display_name
+            ? `${account.display_name} <${account.email_address}>`
+            : account.email_address;
+          const selected = String(account.id) === String(selectedAccountId) ? " selected" : "";
+          return `<option value="${escapeHtml(String(account.id))}"${selected}>${escapeHtml(label)}</option>`;
+        })
+        .join("");
+    }
+
+    function showEmailComposeDialog() {
+      return new Promise((resolve) => {
+        const existing = qs("[data-email-compose-backdrop]");
+        existing?.remove();
+
+        const defaultAccountId = getDefaultComposeAccountId();
+        const panel = document.createElement("div");
+        panel.dataset.emailComposeBackdrop = "true";
+        panel.className = "stitch-ui-email-confirm-backdrop stitch-ui-email-compose-backdrop";
+        panel.innerHTML = `
+          <section class="stitch-ui-email-compose" role="dialog" aria-modal="true" aria-labelledby="email-compose-title">
+            <div class="stitch-ui-email-compose-header">
+              <div class="stitch-ui-email-confirm-icon">
+                <span class="material-symbols-outlined">edit</span>
+              </div>
+              <div class="stitch-ui-email-confirm-copy">
+                <h4 id="email-compose-title">${escapeHtml(translate("emailPage.composeDialogTitle"))}</h4>
+                <p>${escapeHtml(translate("emailPage.composeDialogBody"))}</p>
+              </div>
+              <button type="button" class="stitch-ui-email-sync-toast-close" data-email-compose-close aria-label="Close">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <form class="stitch-ui-email-compose-form" data-email-compose-form>
+              <label>
+                <span>${escapeHtml(translate("emailPage.composeAccount"))}</span>
+                <select name="email_account_id" required>
+                  ${buildComposeAccountOptions(defaultAccountId)}
+                </select>
+              </label>
+              <label>
+                <span>${escapeHtml(translate("emailPage.composeTo"))}</span>
+                <input name="to_address" type="email" required placeholder="${escapeHtml(translate("emailPage.composeToPlaceholder"))}" />
+              </label>
+              <label>
+                <span>${escapeHtml(translate("emailPage.composeCc"))}</span>
+                <input name="cc_addresses" type="text" placeholder="${escapeHtml(translate("emailPage.composeCcPlaceholder"))}" />
+              </label>
+              <label>
+                <span>${escapeHtml(translate("emailPage.composeSubject"))}</span>
+                <input name="subject" type="text" maxlength="500" required placeholder="${escapeHtml(translate("emailPage.composeSubjectPlaceholder"))}" />
+              </label>
+              <label class="stitch-ui-email-compose-message">
+                <span>${escapeHtml(translate("emailPage.composeMessage"))}</span>
+                <textarea name="body_text" required rows="8" placeholder="${escapeHtml(translate("emailPage.composeMessagePlaceholder"))}"></textarea>
+              </label>
+              <p class="stitch-ui-email-compose-error" data-email-compose-error hidden></p>
+              <div class="stitch-ui-email-confirm-actions stitch-ui-email-compose-actions">
+                <button type="button" class="stitch-ui-btn" data-email-compose-cancel>${escapeHtml(translate("emailPage.cancel"))}</button>
+                <button type="submit" class="stitch-ui-btn" data-email-compose-mode="draft">${escapeHtml(translate("emailPage.composeSaveDraft"))}</button>
+                <button type="submit" class="stitch-ui-btn stitch-ui-btn-primary" data-email-compose-mode="send">${escapeHtml(translate("emailPage.composeSendNow"))}</button>
+              </div>
+            </form>
+          </section>
+        `;
+
+        document.body.appendChild(panel);
+        const form = qs("[data-email-compose-form]", panel);
+        const errorNode = qs("[data-email-compose-error]", panel);
+        const firstInput = qs('input[name="to_address"]', panel);
+        let submitMode = "draft";
+
+        const cleanup = (value) => {
+          panel.classList.remove("is-visible");
+          document.removeEventListener("keydown", handleKeydown);
+          window.setTimeout(() => panel.remove(), 180);
+          resolve(value);
+        };
+
+        const setError = (message) => {
+          if (!errorNode) {
+            return;
+          }
+          errorNode.textContent = message;
+          errorNode.hidden = !message;
+        };
+
+        const buildPayload = () => {
+          const formData = new FormData(form);
+          const accountId = String(formData.get("email_account_id") || "").trim();
+          const toAddress = String(formData.get("to_address") || "").trim();
+          const subject = String(formData.get("subject") || "").trim();
+          const bodyText = String(formData.get("body_text") || "").trim();
+          if (!accountId || !toAddress || !subject || !bodyText) {
+            return null;
+          }
+          const ccAddresses = parseAddressList(formData.get("cc_addresses"));
+          const payload = {
+            email_account_id: Number(accountId),
+            to_address: toAddress,
+            cc_addresses: ccAddresses.length ? ccAddresses : null,
+            subject,
+            body_text: bodyText,
+            email_type: "custom",
+            status: "draft",
+          };
+          return payload;
+        };
+
+        requestAnimationFrame(() => panel.classList.add("is-visible"));
+        window.setTimeout(() => firstInput?.focus(), 120);
+
+        qsa("[data-email-compose-mode]", panel).forEach((button) => {
+          button.addEventListener("click", () => {
+            submitMode = button.dataset.emailComposeMode || "draft";
+          });
+        });
+
+        qs("[data-email-compose-cancel]", panel)?.addEventListener("click", () => cleanup(null));
+        qs("[data-email-compose-close]", panel)?.addEventListener("click", () => cleanup(null));
+        panel.addEventListener("click", (event) => {
+          if (event.target === panel) {
+            cleanup(null);
+          }
+        });
+
+        form?.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const payload = buildPayload();
+          if (!payload) {
+            setError(translate("emailPage.composeValidation"));
+            return;
+          }
+          cleanup({ payload, mode: submitMode });
+        });
+
+        function handleKeydown(event) {
+          if (event.key === "Escape") {
+            cleanup(null);
+          }
+        }
+
+        document.addEventListener("keydown", handleKeydown);
+      });
     }
 
     function updatePagination(state, summaryNode, indicatorNode, prevBtn, nextBtn) {
@@ -8320,21 +8886,35 @@ async function hydrateOrderStats() {
             await api(`/email-outbox/${btn.dataset.sendOutbox}/send`, { method: "POST" });
             await loadOutbox();
           } catch (error) {
-            alert(formatRequestError(error, translate("emailPage.sendFailed")));
+            showEmailSyncToast({
+              tone: "danger",
+              title: translate("emailPage.sendFailed"),
+              body: formatRequestError(error, translate("emailPage.sendFailed")),
+            });
           }
         });
       });
 
       qsa("[data-delete-outbox]").forEach((btn) => {
         btn.addEventListener("click", async () => {
-          if (!confirm(translate("emailPage.outboxDeleteConfirm"))) {
+          const shouldDelete = await showEmailConfirmDialog({
+            title: translate("emailPage.delete"),
+            body: translate("emailPage.outboxDeleteConfirm"),
+            confirmLabel: translate("emailPage.delete"),
+            cancelLabel: translate("emailPage.cancel"),
+          });
+          if (!shouldDelete) {
             return;
           }
           try {
             await api(`/email-outbox/${btn.dataset.deleteOutbox}`, { method: "DELETE" });
             await loadOutbox();
           } catch (error) {
-            alert(formatRequestError(error, translate("emailPage.deleteFailed")));
+            showEmailSyncToast({
+              tone: "danger",
+              title: translate("emailPage.deleteFailed"),
+              body: formatRequestError(error, translate("emailPage.deleteFailed")),
+            });
           }
         });
       });
@@ -8427,27 +9007,115 @@ async function hydrateOrderStats() {
         accountId = emailAccounts[0].id;
       }
       if (!accountId) {
-        alert(translate("emailPage.noAccountConfigured"));
+        showEmailSyncToast({
+          tone: "warning",
+          title: translate("emailPage.noAccountConfigured"),
+          body: translate("emailPage.syncFailed"),
+        });
         return;
       }
       syncBtn.disabled = true;
       qs("[data-email-sync-label]")?.replaceChildren(document.createTextNode(translate("emailPage.syncing")));
       try {
         const result = await api(`/email-accounts/${accountId}/sync`, { method: "POST" });
-        alert(translate("emailPage.inboxSyncCompleted", {
-          synced: result.synced_count,
-          parsed: result.parsed_count,
-          matched: result.matched_count,
-        }));
+        showEmailSyncToast({
+          tone: "success",
+          title: translate("emailPage.inboxSyncToastTitle"),
+          body: translate("emailPage.inboxSyncToastBody"),
+          metrics: [
+            { label: translate("emailPage.inboxSyncToastSynced"), value: result.synced_count ?? 0 },
+            { label: translate("emailPage.inboxSyncToastParsed"), value: result.parsed_count ?? 0 },
+            { label: translate("emailPage.inboxSyncToastMatched"), value: result.matched_count ?? 0 },
+          ],
+        });
         inboxState.page = 1;
         await refreshEmailAccounts();
         await loadInbox();
         await loadEvents();
       } catch (error) {
-        alert(formatRequestError(error, translate("emailPage.syncFailed")));
+        showEmailSyncToast({
+          tone: "danger",
+          title: translate("emailPage.syncFailed"),
+          body: formatRequestError(error, translate("emailPage.syncFailed")),
+        });
       } finally {
         syncBtn.disabled = false;
         qs("[data-email-sync-label]")?.replaceChildren(document.createTextNode(translate("emailPage.syncNow")));
+      }
+    });
+
+    composeBtn?.addEventListener("click", async () => {
+      if (!emailAccounts.length) {
+        showEmailSyncToast({
+          tone: "warning",
+          title: translate("emailPage.noAccountConfigured"),
+          body: translate("emailPage.composeNoAccountBody"),
+        });
+        return;
+      }
+
+      const composeResult = await showEmailComposeDialog();
+      if (!composeResult) {
+        return;
+      }
+
+      composeBtn.disabled = true;
+      try {
+        const created = await api("/email-outbox", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(composeResult.payload),
+        });
+        let finalItem = created;
+        if (composeResult.mode === "send") {
+          finalItem = await api(`/email-outbox/${created.id}/send`, { method: "POST" });
+        }
+
+        if (outboxAccountFilter) {
+          outboxAccountFilter.value = String(composeResult.payload.email_account_id);
+        }
+        if (outboxTypeFilter) {
+          outboxTypeFilter.value = "custom";
+        }
+        if (outboxStatusFilter) {
+          outboxStatusFilter.value = composeResult.mode === "draft" ? "draft" : "";
+        }
+        if (searchInput) {
+          searchInput.value = "";
+          delete searchInput.dataset.userEdited;
+        }
+        outboxState.page = 1;
+        switchTab("outbox");
+        await loadOutbox();
+
+        if (composeResult.mode === "send" && finalItem.status !== "sent") {
+          showEmailSyncToast({
+            tone: "danger",
+            title: translate("emailPage.composeSendFailedTitle"),
+            body: finalItem.error_message || translate("emailPage.sendFailed"),
+          });
+          return;
+        }
+
+        showEmailSyncToast({
+          tone: "success",
+          title: composeResult.mode === "send"
+            ? translate("emailPage.composeSendCompletedTitle")
+            : translate("emailPage.composeDraftSavedTitle"),
+          body: composeResult.mode === "send"
+            ? translate("emailPage.composeSendCompletedBody")
+            : translate("emailPage.composeDraftSavedBody"),
+        });
+      } catch (error) {
+        showEmailSyncToast({
+          tone: "danger",
+          title: composeResult.mode === "send"
+            ? translate("emailPage.composeSendFailedTitle")
+            : translate("emailPage.saveFailed"),
+          body: formatRequestError(error, translate("common.requestFailed")),
+        });
+      } finally {
+        composeBtn.disabled = false;
       }
     });
 
@@ -8457,14 +9125,25 @@ async function hydrateOrderStats() {
         accountId = emailAccounts[0].id;
       }
       if (!accountId) {
-        alert(translate("emailPage.noAccountConfigured"));
+        showEmailSyncToast({
+          tone: "warning",
+          title: translate("emailPage.noAccountConfigured"),
+          body: translate("emailPage.syncFailed"),
+        });
         return;
       }
       syncSentBtn.disabled = true;
       qs("[data-email-sync-sent]")?.replaceChildren(document.createTextNode(translate("emailPage.syncingSent")));
       try {
         const result = await api(`/email-accounts/${accountId}/sync-sent`, { method: "POST" });
-        alert(translate("emailPage.outboxSyncCompleted", { synced: result.synced_count }));
+        showEmailSyncToast({
+          tone: "success",
+          title: translate("emailPage.outboxSyncToastTitle"),
+          body: translate("emailPage.outboxSyncToastBody"),
+          metrics: [
+            { label: translate("emailPage.outboxSyncToastSynced"), value: result.synced_count ?? 0 },
+          ],
+        });
         if (outboxAccountFilter) {
           outboxAccountFilter.value = String(accountId);
         }
@@ -8481,7 +9160,11 @@ async function hydrateOrderStats() {
         switchTab("outbox");
         await loadOutbox();
       } catch (error) {
-        alert(formatRequestError(error, translate("emailPage.syncFailed")));
+        showEmailSyncToast({
+          tone: "danger",
+          title: translate("emailPage.syncFailed"),
+          body: formatRequestError(error, translate("emailPage.syncFailed")),
+        });
       } finally {
         syncSentBtn.disabled = false;
         qs("[data-email-sync-sent]")?.replaceChildren(document.createTextNode(translate("emailPage.syncSent")));
@@ -8491,10 +9174,20 @@ async function hydrateOrderStats() {
     generateBtn?.addEventListener("click", async () => {
       const accountId = outboxAccountFilter?.value || accountFilter?.value || emailAccounts[0]?.id;
       if (!accountId) {
-        alert(translate("emailPage.noAccountConfigured"));
+        showEmailSyncToast({
+          tone: "warning",
+          title: translate("emailPage.noAccountConfigured"),
+          body: translate("emailPage.generateFailed"),
+        });
         return;
       }
-      if (!confirm(translate("emailPage.reminderConfirm"))) {
+      const shouldGenerate = await showEmailConfirmDialog({
+        title: translate("emailPage.reminderConfirmTitle"),
+        body: translate("emailPage.reminderConfirmBody"),
+        confirmLabel: translate("emailPage.reminderConfirmAction"),
+        cancelLabel: translate("emailPage.reminderConfirmCancel"),
+      });
+      if (!shouldGenerate) {
         return;
       }
       try {
@@ -8503,11 +9196,19 @@ async function hydrateOrderStats() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email_account_id: Number(accountId), days_before: 3 }),
         });
-        alert(result.message || translate("common.completed"));
+        showEmailSyncToast({
+          tone: "success",
+          title: translate("emailPage.reminderGeneratedTitle"),
+          body: result.message || translate("common.completed"),
+        });
         outboxState.page = 1;
         await loadOutbox();
       } catch (error) {
-        alert(formatRequestError(error, translate("emailPage.generateFailed")));
+        showEmailSyncToast({
+          tone: "danger",
+          title: translate("emailPage.generateFailed"),
+          body: formatRequestError(error, translate("emailPage.generateFailed")),
+        });
       }
     });
 

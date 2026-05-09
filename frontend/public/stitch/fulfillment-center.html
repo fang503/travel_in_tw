@@ -149,26 +149,42 @@
       </button>
     </section>
 
-    <section class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <article class="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-500" data-fulfillment-kpi-label="all">Open Fulfillment Orders</p>
-        <h3 class="mt-3 text-4xl font-headline font-extrabold text-primary" data-fulfillment-kpi-value="all">0</h3>
-        <p class="mt-2 text-xs text-slate-500" data-fulfillment-kpi-note="all">Orders that already need execution follow-up.</p>
+    <section class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" data-fulfillment-kpi-grid>
+      <article class="bg-surface-container-lowest shadow-sm" data-fulfillment-kpi-card>
+        <div class="fulfillment-kpi-copy">
+          <p data-fulfillment-kpi-label="all">Open Fulfillment Orders</p>
+          <p data-fulfillment-kpi-note="all">Orders that already need execution follow-up.</p>
+        </div>
+        <div class="fulfillment-kpi-value-ring">
+          <span data-fulfillment-kpi-value="all">0</span>
+        </div>
       </article>
-      <article class="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-500" data-fulfillment-kpi-label="fastTrack">Fast Track</p>
-        <h3 class="mt-3 text-4xl font-headline font-extrabold text-primary" data-fulfillment-kpi-value="fastTrack">0</h3>
-        <p class="mt-2 text-xs text-slate-500" data-fulfillment-kpi-note="fastTrack">Airport assistance and clearance tasks.</p>
+      <article class="bg-surface-container-lowest shadow-sm" data-fulfillment-kpi-card>
+        <div class="fulfillment-kpi-copy">
+          <p data-fulfillment-kpi-label="fastTrack">Fast Track</p>
+          <p data-fulfillment-kpi-note="fastTrack">Airport assistance and clearance tasks.</p>
+        </div>
+        <div class="fulfillment-kpi-value-ring">
+          <span data-fulfillment-kpi-value="fastTrack">0</span>
+        </div>
       </article>
-      <article class="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-500" data-fulfillment-kpi-label="visa">Visa</p>
-        <h3 class="mt-3 text-4xl font-headline font-extrabold text-primary" data-fulfillment-kpi-value="visa">0</h3>
-        <p class="mt-2 text-xs text-slate-500" data-fulfillment-kpi-note="visa">Visa issuance and document return workflow.</p>
+      <article class="bg-surface-container-lowest shadow-sm" data-fulfillment-kpi-card>
+        <div class="fulfillment-kpi-copy">
+          <p data-fulfillment-kpi-label="visa">Visa</p>
+          <p data-fulfillment-kpi-note="visa">Visa issuance and document return workflow.</p>
+        </div>
+        <div class="fulfillment-kpi-value-ring">
+          <span data-fulfillment-kpi-value="visa">0</span>
+        </div>
       </article>
-      <article class="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-500" data-fulfillment-kpi-label="pending">Pending Action</p>
-        <h3 class="mt-3 text-4xl font-headline font-extrabold text-primary" data-fulfillment-kpi-value="pending">0</h3>
-        <p class="mt-2 text-xs text-slate-500" data-fulfillment-kpi-note="pending">Rows still waiting for send-out or confirmation.</p>
+      <article class="bg-surface-container-lowest shadow-sm" data-fulfillment-kpi-card>
+        <div class="fulfillment-kpi-copy">
+          <p data-fulfillment-kpi-label="pending">Pending Action</p>
+          <p data-fulfillment-kpi-note="pending">Rows still waiting for send-out or confirmation.</p>
+        </div>
+        <div class="fulfillment-kpi-value-ring">
+          <span data-fulfillment-kpi-value="pending">0</span>
+        </div>
       </article>
     </section>
 

@@ -542,6 +542,346 @@ header .relative > .material-symbols-outlined {
   align-self: center !important;
 }
 
+[data-email-sync-toast-viewport] {
+  position: fixed !important;
+  top: 5rem !important;
+  right: 2rem !important;
+  z-index: 80 !important;
+  width: min(25rem, calc(100vw - 2rem)) !important;
+  pointer-events: none !important;
+}
+
+.stitch-ui-email-sync-toast {
+  display: grid !important;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2rem !important;
+  gap: 0.875rem !important;
+  align-items: start !important;
+  padding: 1rem !important;
+  border: 1px solid rgba(0, 52, 111, 0.1) !important;
+  border-radius: calc(var(--stitch-ui-radius) + 8px) !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.18) !important;
+  opacity: 0 !important;
+  pointer-events: auto !important;
+  transform: translateY(-0.5rem) scale(0.985) !important;
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease !important;
+}
+
+.stitch-ui-email-sync-toast.is-visible {
+  opacity: 1 !important;
+  transform: translateY(0) scale(1) !important;
+}
+
+.stitch-ui-email-sync-toast-icon {
+  display: inline-flex !important;
+  width: 2.5rem !important;
+  height: 2.5rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.625rem !important;
+  background: rgba(0, 52, 111, 0.08) !important;
+  color: #00346f !important;
+}
+
+.stitch-ui-email-sync-toast.is-danger .stitch-ui-email-sync-toast-icon {
+  background: rgba(186, 26, 26, 0.08) !important;
+  color: #ba1a1a !important;
+}
+
+.stitch-ui-email-sync-toast.is-warning .stitch-ui-email-sync-toast-icon {
+  background: rgba(180, 83, 9, 0.1) !important;
+  color: #b45309 !important;
+}
+
+.stitch-ui-email-sync-toast-copy h4 {
+  margin: 0 !important;
+  color: #00346f !important;
+  font-family: var(--stitch-ui-font-heading) !important;
+  font-size: 0.9375rem !important;
+  font-weight: 800 !important;
+  line-height: 1.35 !important;
+}
+
+.stitch-ui-email-sync-toast.is-danger .stitch-ui-email-sync-toast-copy h4 {
+  color: #7f1d1d !important;
+}
+
+.stitch-ui-email-sync-toast.is-warning .stitch-ui-email-sync-toast-copy h4 {
+  color: #78350f !important;
+}
+
+.stitch-ui-email-sync-toast-copy p {
+  margin: 0.25rem 0 0 !important;
+  color: var(--stitch-ui-text-secondary) !important;
+  font-size: 0.8125rem !important;
+  line-height: 1.45 !important;
+}
+
+.stitch-ui-email-sync-toast-metrics {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)) !important;
+  gap: 0.5rem !important;
+  margin-top: 0.75rem !important;
+}
+
+.stitch-ui-email-sync-toast-metrics div {
+  min-width: 0 !important;
+  border-radius: 0.5rem !important;
+  background: rgba(248, 250, 252, 0.95) !important;
+  padding: 0.5rem 0.625rem !important;
+}
+
+.stitch-ui-email-sync-toast-metrics span {
+  display: block !important;
+  color: var(--stitch-ui-text-secondary) !important;
+  font-size: 0.6875rem !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+
+.stitch-ui-email-sync-toast-metrics strong {
+  display: block !important;
+  margin-top: 0.25rem !important;
+  color: #00346f !important;
+  font-family: var(--stitch-ui-font-heading) !important;
+  font-size: 1.125rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+
+.stitch-ui-email-sync-toast-close {
+  display: inline-flex !important;
+  width: 2rem !important;
+  height: 2rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: none !important;
+  border-radius: 0.5rem !important;
+  background: transparent !important;
+  color: var(--stitch-ui-text-tertiary) !important;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease !important;
+}
+
+.stitch-ui-email-sync-toast-close:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: var(--stitch-ui-text) !important;
+}
+
+.stitch-ui-email-sync-toast-close .material-symbols-outlined {
+  font-size: 1.125rem !important;
+}
+
+.stitch-ui-email-confirm-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 90 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 1.5rem !important;
+  background: rgba(15, 23, 42, 0) !important;
+  opacity: 0 !important;
+  transition:
+    background-color 0.18s ease,
+    opacity 0.18s ease !important;
+}
+
+.stitch-ui-email-confirm-backdrop.is-visible {
+  background: rgba(15, 23, 42, 0.32) !important;
+  opacity: 1 !important;
+}
+
+.stitch-ui-email-confirm {
+  display: grid !important;
+  grid-template-columns: 2.75rem minmax(0, 1fr) !important;
+  gap: 1rem !important;
+  width: min(28rem, 100%) !important;
+  padding: 1.25rem !important;
+  border: 1px solid rgba(0, 52, 111, 0.1) !important;
+  border-radius: calc(var(--stitch-ui-radius) + 10px) !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 28px 64px rgba(15, 23, 42, 0.24) !important;
+  transform: translateY(0.5rem) scale(0.985) !important;
+  transition: transform 0.18s ease !important;
+}
+
+.stitch-ui-email-confirm-backdrop.is-visible .stitch-ui-email-confirm {
+  transform: translateY(0) scale(1) !important;
+}
+
+.stitch-ui-email-confirm-icon {
+  display: inline-flex !important;
+  width: 2.75rem !important;
+  height: 2.75rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.75rem !important;
+  background: rgba(0, 52, 111, 0.08) !important;
+  color: #00346f !important;
+}
+
+.stitch-ui-email-confirm-copy h4 {
+  margin: 0 !important;
+  color: #00346f !important;
+  font-family: var(--stitch-ui-font-heading) !important;
+  font-size: 1rem !important;
+  font-weight: 800 !important;
+  line-height: 1.35 !important;
+}
+
+.stitch-ui-email-confirm-copy p {
+  margin: 0.375rem 0 0 !important;
+  color: var(--stitch-ui-text-secondary) !important;
+  font-size: 0.875rem !important;
+  line-height: 1.55 !important;
+}
+
+.stitch-ui-email-confirm-actions {
+  grid-column: 1 / -1 !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 0.75rem !important;
+  margin-top: 0.25rem !important;
+}
+
+.stitch-ui-email-compose-backdrop {
+  align-items: flex-start !important;
+  overflow-y: auto !important;
+  padding-top: 5.5rem !important;
+}
+
+.stitch-ui-email-compose {
+  width: min(42rem, 100%) !important;
+  padding: 1.25rem !important;
+  border: 1px solid rgba(0, 52, 111, 0.1) !important;
+  border-radius: calc(var(--stitch-ui-radius) + 10px) !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 28px 64px rgba(15, 23, 42, 0.24) !important;
+  transform: translateY(0.5rem) scale(0.985) !important;
+  transition: transform 0.18s ease !important;
+}
+
+.stitch-ui-email-compose-backdrop.is-visible .stitch-ui-email-compose {
+  transform: translateY(0) scale(1) !important;
+}
+
+.stitch-ui-email-compose-header {
+  display: grid !important;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2rem !important;
+  gap: 1rem !important;
+  align-items: start !important;
+  margin-bottom: 1rem !important;
+}
+
+.stitch-ui-email-compose-form {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0.875rem !important;
+}
+
+.stitch-ui-email-compose-form label {
+  display: grid !important;
+  gap: 0.375rem !important;
+  min-width: 0 !important;
+}
+
+.stitch-ui-email-compose-form label span {
+  color: #334155 !important;
+  font-size: 0.75rem !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+}
+
+.stitch-ui-email-compose-form input,
+.stitch-ui-email-compose-form select,
+.stitch-ui-email-compose-form textarea {
+  width: 100% !important;
+  min-width: 0 !important;
+  border: 1px solid rgba(115, 119, 131, 0.22) !important;
+  border-radius: var(--stitch-ui-radius) !important;
+  background: #fff !important;
+  color: #191c1d !important;
+  font-size: 0.875rem !important;
+  line-height: 1.45 !important;
+  outline: none !important;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease !important;
+}
+
+.stitch-ui-email-compose-form input,
+.stitch-ui-email-compose-form select {
+  height: 2.75rem !important;
+  padding: 0 0.75rem !important;
+}
+
+.stitch-ui-email-compose-form textarea {
+  min-height: 11rem !important;
+  resize: vertical !important;
+  padding: 0.75rem !important;
+}
+
+.stitch-ui-email-compose-form input:focus,
+.stitch-ui-email-compose-form select:focus,
+.stitch-ui-email-compose-form textarea:focus {
+  border-color: rgba(0, 95, 184, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(0, 95, 184, 0.12) !important;
+}
+
+.stitch-ui-email-compose-message,
+.stitch-ui-email-compose-error,
+.stitch-ui-email-compose-actions {
+  grid-column: 1 / -1 !important;
+}
+
+.stitch-ui-email-compose-error {
+  margin: 0 !important;
+  border-radius: var(--stitch-ui-radius) !important;
+  background: rgba(186, 26, 26, 0.08) !important;
+  padding: 0.625rem 0.75rem !important;
+  color: #7f1d1d !important;
+  font-size: 0.8125rem !important;
+  font-weight: 700 !important;
+}
+
+.stitch-ui-email-compose-error[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 720px) {
+  .stitch-ui-email-compose-backdrop {
+    padding: 4.5rem 1rem 1rem !important;
+  }
+
+  .stitch-ui-email-compose {
+    padding: 1rem !important;
+  }
+
+  .stitch-ui-email-compose-header,
+  .stitch-ui-email-compose-form {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .stitch-ui-email-compose-header {
+    gap: 0.75rem !important;
+  }
+
+  .stitch-ui-email-compose-header .stitch-ui-email-sync-toast-close {
+    position: absolute !important;
+    right: 1rem !important;
+    top: 1rem !important;
+  }
+
+  .stitch-ui-email-compose-actions {
+    flex-direction: column-reverse !important;
+    align-items: stretch !important;
+  }
+}
+
 @media (max-width: 1200px) {
   [data-email-filter-grid] {
     max-width: 100% !important;
@@ -1057,6 +1397,59 @@ header .relative > .material-symbols-outlined {
   font-weight: 700 !important;
 }
 
+.stitch-ui-import-account-scope {
+  position: relative !important;
+}
+
+.stitch-ui-import-account-scope-button {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  height: var(--stitch-ui-import-control-height) !important;
+  min-height: var(--stitch-ui-import-control-height) !important;
+  padding: 0.5rem 0.875rem !important;
+  border: 1px solid rgba(115, 119, 131, 0.2) !important;
+  border-radius: calc(var(--stitch-ui-radius) + 2px) !important;
+  background: #fff !important;
+  color: #191c1d !important;
+  white-space: nowrap !important;
+}
+
+.stitch-ui-import-account-scope-button strong {
+  color: #00346f !important;
+  font-size: 0.875rem !important;
+}
+
+.stitch-ui-import-account-scope-menu {
+  position: absolute !important;
+  right: 0 !important;
+  top: calc(100% + 0.5rem) !important;
+  z-index: 60 !important;
+  min-width: 15rem !important;
+  padding: 0.5rem !important;
+  border: 1px solid rgba(115, 119, 131, 0.2) !important;
+  border-radius: calc(var(--stitch-ui-radius) + 4px) !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16) !important;
+}
+
+.stitch-ui-import-account-scope-option {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.625rem !important;
+  padding: 0.625rem 0.75rem !important;
+  border-radius: var(--stitch-ui-radius) !important;
+  color: #191c1d !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+.stitch-ui-import-account-scope-option:hover {
+  background: #f1f5f9 !important;
+}
+
 .stitch-ui-import-action {
   display: inline-flex !important;
   align-items: center !important;
@@ -1220,6 +1613,101 @@ header .relative > .material-symbols-outlined {
 .stitch-ui-metric-card [data-kpi-value],
 .stitch-ui-metric-card [data-fulfillment-kpi-value] {
   color: #00346f !important;
+}
+
+[data-fulfillment-kpi-grid] {
+  align-items: stretch !important;
+}
+
+[data-fulfillment-kpi-card] {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 4rem !important;
+  gap: 1rem !important;
+  min-height: 7.5rem !important;
+  align-items: center !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(0, 52, 111, 0.08) !important;
+  border-radius: 0.75rem !important;
+  padding: 1.25rem 1.5rem !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.98)) !important;
+}
+
+[data-fulfillment-kpi-card]::before,
+[data-fulfillment-kpi-card]::after,
+[data-fulfillment-kpi-grid] > article::before,
+[data-fulfillment-kpi-grid] > article::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+.fulfillment-kpi-copy {
+  min-width: 0 !important;
+}
+
+.fulfillment-kpi-copy [data-fulfillment-kpi-label] {
+  margin: 0 !important;
+  color: #00346f !important;
+  font-size: 0.8125rem !important;
+  font-weight: 800 !important;
+  line-height: 1.35 !important;
+}
+
+.fulfillment-kpi-copy [data-fulfillment-kpi-note] {
+  margin: 0.5rem 0 0 !important;
+  color: #64748b !important;
+  font-size: 0.8125rem !important;
+  font-weight: 500 !important;
+  line-height: 1.55 !important;
+}
+
+.fulfillment-kpi-value-ring {
+  display: inline-flex !important;
+  width: 4rem !important;
+  height: 4rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  justify-self: end !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.fulfillment-kpi-value-ring.stitch-ui-metric-card {
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+
+.fulfillment-kpi-value-ring::before,
+.fulfillment-kpi-value-ring::after,
+.fulfillment-kpi-value-ring.stitch-ui-metric-card::before,
+.fulfillment-kpi-value-ring.stitch-ui-metric-card::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+.fulfillment-kpi-value-ring [data-fulfillment-kpi-value] {
+  color: #00346f !important;
+  font-family: var(--stitch-ui-font-heading) !important;
+  font-size: 2rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+
+@media (max-width: 640px) {
+  [data-fulfillment-kpi-card] {
+    grid-template-columns: minmax(0, 1fr) 3.5rem !important;
+    min-height: 6.75rem !important;
+    padding: 1rem !important;
+  }
+
+  .fulfillment-kpi-value-ring {
+    width: 3.5rem !important;
+    height: 3.5rem !important;
+  }
 }
 
 .stitch-ui-filter-panel {

@@ -260,12 +260,18 @@ def list_orders(
     return list(db.scalars(stmt))
 
 
-def list_batches(db: Session, limit: int = 100) -> list[ImportBatch]:
-    return list(db.scalars(select(ImportBatch).order_by(desc(ImportBatch.created_at)).limit(limit)))
+def list_batches(db: Session, limit: int = 100, platform_account_id: int | None = None) -> list[ImportBatch]:
+    stmt = select(ImportBatch)
+    if platform_account_id is not None:
+        stmt = stmt.where(ImportBatch.platform_account_id == platform_account_id)
+    return list(db.scalars(stmt.order_by(desc(ImportBatch.created_at)).limit(limit)))
 
 
-def list_exceptions(db: Session, limit: int = 100) -> list[ImportException]:
-    return list(db.scalars(select(ImportException).order_by(desc(ImportException.created_at)).limit(limit)))
+def list_exceptions(db: Session, limit: int = 100, platform_account_id: int | None = None) -> list[ImportException]:
+    stmt = select(ImportException)
+    if platform_account_id is not None:
+        stmt = stmt.where(ImportException.platform_account_id == platform_account_id)
+    return list(db.scalars(stmt.order_by(desc(ImportException.created_at)).limit(limit)))
 
 
 def update_import_exception_status(
@@ -307,14 +313,20 @@ def update_import_exception_status(
     return item
 
 
-def list_task_runs(db: Session, limit: int = 100) -> list[TaskRun]:
-    return list(db.scalars(select(TaskRun).order_by(desc(TaskRun.started_at)).limit(limit)))
+def list_task_runs(db: Session, limit: int = 100, platform_account_id: int | None = None) -> list[TaskRun]:
+    stmt = select(TaskRun)
+    if platform_account_id is not None:
+        stmt = stmt.where(TaskRun.platform_account_id == platform_account_id)
+    return list(db.scalars(stmt.order_by(desc(TaskRun.started_at)).limit(limit)))
 
 
 def list_import_files(db: Session, platform_account_id: int) -> list[ImportFileRead]:
     account = db.get(PlatformAccount, platform_account_id)
     if account is None:
         raise ValueError("平台账号不存在")
+
+    if not account.import_dir or not account.import_dir.strip():
+        return []
 
     import_dir = Path(account.import_dir)
     if not import_dir.exists():

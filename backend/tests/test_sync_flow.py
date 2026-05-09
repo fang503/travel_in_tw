@@ -346,6 +346,96 @@ def test_duplicate_upload_remains_pending_and_can_sync_again(client: TestClient,
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def test_import_lists_are_scoped_to_selected_platform_account(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+    rezio_sample_dir: Path,
+) -> None:
+    kkday_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Scoped KKday",
+            "source_platform": "KKday",
+            "import_dir": str(sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    rezio_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Scoped Rezio",
+            "source_platform": "Rezio",
+            "import_dir": str(rezio_sample_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    kkday_account_id = kkday_resp.json()["id"]
+    rezio_account_id = rezio_resp.json()["id"]
+
+    kkday_sync = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": kkday_account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    rezio_sync = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": rezio_account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert kkday_sync.status_code == 200
+    assert rezio_sync.status_code == 200
+
+    kkday_batches = client.get(
+        "/api/import-batches",
+        params={"platform_account_id": kkday_account_id},
+        headers=auth_headers,
+    )
+    rezio_batches = client.get(
+        "/api/import-batches",
+        params={"platform_account_id": rezio_account_id},
+        headers=auth_headers,
+    )
+    kkday_tasks = client.get(
+        "/api/task-runs",
+        params={"platform_account_id": kkday_account_id},
+        headers=auth_headers,
+    )
+    rezio_tasks = client.get(
+        "/api/task-runs",
+        params={"platform_account_id": rezio_account_id},
+        headers=auth_headers,
+    )
+
+    assert kkday_batches.status_code == 200
+    assert rezio_batches.status_code == 200
+    assert {item["platform_account_id"] for item in kkday_batches.json()} == {kkday_account_id}
+    assert {item["platform_account_id"] for item in rezio_batches.json()} == {rezio_account_id}
+    assert {item["platform_account_id"] for item in kkday_tasks.json()} == {kkday_account_id}
+    assert {item["platform_account_id"] for item in rezio_tasks.json()} == {rezio_account_id}
+
+
+def test_empty_import_dir_does_not_scan_working_directory(client: TestClient, auth_headers: dict[str, str]) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Empty Directory Account",
+            "source_platform": "KKday",
+            "import_dir": "",
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 200
+    account_id = create_resp.json()["id"]
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    assert files_resp.json() == []
+
+
 def test_run_file_endpoint_processes_only_selected_file(client: TestClient, auth_headers: dict[str, str], sample_dir: Path) -> None:
     tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
     import_dir = tmp_dir / "imports"

@@ -419,18 +419,24 @@ def get_order_stats(
 
 @protected_router.get("/import-batches", response_model=list[ImportBatchRead])
 def get_import_batches(
+    platform_account_id: int | None = None,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission(PERMISSION_IMPORTS_MANAGE)),
+    current_user: User = Depends(require_permission(PERMISSION_IMPORTS_MANAGE)),
 ) -> list[ImportBatchRead]:
-    return list_batches(db)
+    if platform_account_id is not None:
+        ensure_platform_account_access(db, current_user, platform_account_id)
+    return list_batches(db, platform_account_id=platform_account_id)
 
 
 @protected_router.get("/import-exceptions", response_model=list[ImportExceptionRead])
 def get_import_exceptions(
+    platform_account_id: int | None = None,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission(PERMISSION_IMPORTS_MANAGE)),
+    current_user: User = Depends(require_permission(PERMISSION_IMPORTS_MANAGE)),
 ) -> list[ImportExceptionRead]:
-    return list_exceptions(db)
+    if platform_account_id is not None:
+        ensure_platform_account_access(db, current_user, platform_account_id)
+    return list_exceptions(db, platform_account_id=platform_account_id)
 
 
 @protected_router.patch("/import-exceptions/{exception_id}", response_model=ImportExceptionRead)
@@ -527,10 +533,13 @@ async def post_upload_order_file(
 
 @protected_router.get("/task-runs", response_model=list[TaskRunRead])
 def get_task_runs(
+    platform_account_id: int | None = None,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission(PERMISSION_IMPORTS_MANAGE)),
+    current_user: User = Depends(require_permission(PERMISSION_IMPORTS_MANAGE)),
 ) -> list[TaskRunRead]:
-    return list_task_runs(db)
+    if platform_account_id is not None:
+        ensure_platform_account_access(db, current_user, platform_account_id)
+    return list_task_runs(db, platform_account_id=platform_account_id)
 
 
 @protected_router.post("/sync-jobs/run", response_model=SyncJobRunResponse)
