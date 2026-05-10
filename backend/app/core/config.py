@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     log_rotate_mb: int = 20
     log_backup_count: int = 10
     access_log_enabled: bool = True
+    import_upload_dir: str = "./data/import-uploads"
     ai_preprocess_enabled: bool = False
     ai_preprocess_provider: str = "openai"
     ai_preprocess_model: str = "gpt-4o"

@@ -27,6 +27,7 @@ class SyncJobRunRequest(BaseModel):
 class SyncFileRunRequest(BaseModel):
     platform_account_id: int
     file_name: str
+    file_path: str | None = None
     trigger_mode: str = "manual"
 
 

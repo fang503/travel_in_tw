@@ -10,6 +10,7 @@ class ImportFileRead(BaseModel):
     uploaded_at: datetime
     processed: bool
     fingerprint: str
+    import_method: str = "directory_scan"
     batch_id: int | None = None
     batch_status: str | None = None
     processed_at: datetime | None = None

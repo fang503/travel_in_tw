@@ -57,10 +57,121 @@ IMPORT_EXCEPTION_COMPAT_COLUMNS = [
     Column("resolved_at", DateTime, nullable=True),
 ]
 
+IMPORT_FILE_ANALYSIS_COMPAT_COLUMNS = [
+    Column("import_method", String(32), nullable=True),
+    Column("original_file_name", String(255), nullable=True),
+]
+
+LEGACY_IMPORT_BATCH_PATH_KEY_NAME = "uq_import_batch_account_file_path"
+IMPORT_BATCH_FINGERPRINT_KEY_NAME = "uq_import_batch_account_file_path_fingerprint"
+
+
+def _drop_legacy_import_batch_path_key(conn, dialect_name: str) -> None:
+    if dialect_name != "postgresql":
+        return
+    conn.execute(text(f"ALTER TABLE import_batches DROP CONSTRAINT IF EXISTS {LEGACY_IMPORT_BATCH_PATH_KEY_NAME}"))
+    conn.execute(text(f"DROP INDEX IF EXISTS {LEGACY_IMPORT_BATCH_PATH_KEY_NAME}"))
+
+
+def _sqlite_rebuild_import_batches_for_fingerprint_key(engine: Engine) -> None:
+    with engine.begin() as conn:
+        rows = conn.execute(text("PRAGMA index_list('import_batches')")).mappings().all()
+        has_legacy_unique_key = False
+        for row in rows:
+            index_name = row["name"]
+            if row["unique"] != 1:
+                continue
+            columns = [
+                column["name"]
+                for column in conn.execute(text(f"PRAGMA index_info('{index_name}')")).mappings().all()
+            ]
+            if columns == ["platform_account_id", "file_path"]:
+                has_legacy_unique_key = True
+                break
+
+        if not has_legacy_unique_key:
+            conn.execute(text(f"DROP INDEX IF EXISTS {LEGACY_IMPORT_BATCH_PATH_KEY_NAME}"))
+            return
+
+        conn.execute(text("PRAGMA foreign_keys=OFF"))
+        conn.execute(text("PRAGMA legacy_alter_table=ON"))
+        conn.execute(text("ALTER TABLE import_batches RENAME TO import_batches_legacy_path_key"))
+        conn.execute(text("PRAGMA legacy_alter_table=OFF"))
+        conn.execute(
+            text(
+                """
+                CREATE TABLE import_batches (
+                    id INTEGER NOT NULL,
+                    platform_account_id INTEGER NOT NULL,
+                    file_name VARCHAR(255) NOT NULL,
+                    file_path TEXT NOT NULL,
+                    file_fingerprint VARCHAR(64) NOT NULL,
+                    status VARCHAR(32) NOT NULL,
+                    success_count INTEGER NOT NULL,
+                    update_count INTEGER NOT NULL,
+                    exception_count INTEGER NOT NULL,
+                    raw_count INTEGER NOT NULL,
+                    error_message TEXT,
+                    created_at DATETIME NOT NULL,
+                    processed_at DATETIME,
+                    PRIMARY KEY (id),
+                    FOREIGN KEY(platform_account_id) REFERENCES platform_accounts (id),
+                    CONSTRAINT uq_import_batch_account_file_path_fingerprint
+                        UNIQUE (platform_account_id, file_path, file_fingerprint)
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO import_batches (
+                    id,
+                    platform_account_id,
+                    file_name,
+                    file_path,
+                    file_fingerprint,
+                    status,
+                    success_count,
+                    update_count,
+                    exception_count,
+                    raw_count,
+                    error_message,
+                    created_at,
+                    processed_at
+                )
+                SELECT
+                    id,
+                    platform_account_id,
+                    file_name,
+                    file_path,
+                    file_fingerprint,
+                    status,
+                    success_count,
+                    update_count,
+                    exception_count,
+                    raw_count,
+                    error_message,
+                    created_at,
+                    processed_at
+                FROM import_batches_legacy_path_key
+                """
+            )
+        )
+        conn.execute(text("DROP TABLE import_batches_legacy_path_key"))
+        conn.execute(text("CREATE INDEX ix_import_batches_platform_account_id ON import_batches (platform_account_id)"))
+        conn.execute(text("CREATE INDEX ix_import_batches_file_fingerprint ON import_batches (file_fingerprint)"))
+        conn.execute(text("PRAGMA foreign_keys=ON"))
+
 
 def ensure_compatible_schema(engine: Engine) -> None:
     inspector = inspect(engine)
     table_names = inspector.get_table_names()
+    if engine.dialect.name == "sqlite" and "import_batches" in table_names:
+        _sqlite_rebuild_import_batches_for_fingerprint_key(engine)
+        inspector = inspect(engine)
+        table_names = inspector.get_table_names()
+
     with engine.begin() as conn:
         if "orders" in table_names:
             existing_columns = {column["name"] for column in inspector.get_columns("orders")}
@@ -88,11 +199,12 @@ def ensure_compatible_schema(engine: Engine) -> None:
             )
 
         if "import_batches" in table_names:
+            _drop_legacy_import_batch_path_key(conn, engine.dialect.name)
             conn.execute(
                 text(
-                    """
-                    CREATE UNIQUE INDEX IF NOT EXISTS uq_import_batch_account_file_path
-                    ON import_batches (platform_account_id, file_path)
+                    f"""
+                    CREATE UNIQUE INDEX IF NOT EXISTS {IMPORT_BATCH_FINGERPRINT_KEY_NAME}
+                    ON import_batches (platform_account_id, file_path, file_fingerprint)
                     """
                 )
             )
@@ -104,6 +216,32 @@ def ensure_compatible_schema(engine: Engine) -> None:
                     continue
                 ddl = str(CreateColumn(column).compile(dialect=engine.dialect))
                 conn.execute(text(f"ALTER TABLE import_exceptions ADD COLUMN {ddl}"))
+
+        if "import_file_analyses" in table_names:
+            analysis_columns = {column["name"] for column in inspector.get_columns("import_file_analyses")}
+            for column in IMPORT_FILE_ANALYSIS_COMPAT_COLUMNS:
+                if column.name in analysis_columns:
+                    continue
+                ddl = str(CreateColumn(column).compile(dialect=engine.dialect))
+                conn.execute(text(f"ALTER TABLE import_file_analyses ADD COLUMN {ddl}"))
+            conn.execute(
+                text(
+                    """
+                    UPDATE import_file_analyses
+                    SET import_method = 'directory_scan'
+                    WHERE import_method IS NULL OR import_method = ''
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    UPDATE import_file_analyses
+                    SET original_file_name = file_name
+                    WHERE original_file_name IS NULL OR original_file_name = ''
+                    """
+                )
+            )
 
         if "users" in table_names:
             user_columns = {column["name"] for column in inspector.get_columns("users")}

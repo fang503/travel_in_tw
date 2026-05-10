@@ -30,8 +30,11 @@ htmlcov/
 *.db
 *.sqlite
 *.sqlite3
+/backend/data/
+/data/
 /backend/logs/
 /backend/.stitch-preprocessed/
+/.stitch-upload-history/
 /backend/*orders*.csv
 /backend/*orders*.xlsx
 /backend/*invalid*.xlsx
@@ -66,6 +69,7 @@ logs/
 
 # Temporary files
 /tmp*/
+/travel-order-tests-*/
 *.tmp
 *.temp
 *.bak

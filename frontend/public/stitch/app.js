@@ -2466,6 +2466,73 @@
       .replaceAll("'", "&#39;");
   }
 
+  function showSystemToast({ tone = "success", title, body, metrics = [], icon, container = null }) {
+    let viewport = container ? qs("[data-system-toast-viewport='local']", container) : qs("[data-system-toast-viewport='global']");
+    if (!viewport) {
+      viewport = document.createElement("div");
+      viewport.dataset.systemToastViewport = container ? "local" : "global";
+      viewport.setAttribute("aria-live", "polite");
+      viewport.setAttribute("aria-atomic", "true");
+      if (container) {
+        const anchor = qs("h3", container);
+        if (anchor) {
+          anchor.insertAdjacentElement("afterend", viewport);
+        } else {
+          container.prepend(viewport);
+        }
+      } else {
+        document.body.appendChild(viewport);
+      }
+    }
+
+    const toast = document.createElement("section");
+    toast.className = `stitch-ui-system-toast is-${tone}`;
+    toast.setAttribute("role", tone === "danger" ? "alert" : "status");
+    const toastIcon = icon || (tone === "danger" ? "error" : tone === "warning" ? "info" : "check_circle");
+    const metricMarkup = metrics.length
+      ? `<div class="stitch-ui-system-toast-metrics">${metrics.map((metric) => `
+          <div>
+            <span>${escapeHtml(metric.label)}</span>
+            <strong>${escapeHtml(metric.value)}</strong>
+          </div>
+        `).join("")}</div>`
+      : "";
+    toast.innerHTML = `
+      <div class="stitch-ui-system-toast-icon">
+        <span class="material-symbols-outlined">${toastIcon}</span>
+      </div>
+      <div class="stitch-ui-system-toast-copy">
+        <h4>${escapeHtml(title)}</h4>
+        ${body ? `<p>${escapeHtml(body)}</p>` : ""}
+        ${metricMarkup}
+      </div>
+      <button type="button" class="stitch-ui-system-toast-close" aria-label="Close">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    `;
+    viewport.replaceChildren(toast);
+    requestAnimationFrame(() => toast.classList.add("is-visible"));
+    const closeToast = () => {
+      toast.classList.remove("is-visible");
+      window.setTimeout(() => {
+        if (toast.parentElement === viewport) {
+          toast.remove();
+        }
+      }, 220);
+    };
+    qs(".stitch-ui-system-toast-close", toast)?.addEventListener("click", closeToast);
+    window.setTimeout(closeToast, tone === "success" ? 5200 : 7600);
+  }
+
+  function splitRequestErrorMessage(error, fallback) {
+    const message = formatRequestError(error, fallback);
+    const lines = message.split("\n").map((line) => line.trim()).filter(Boolean);
+    return {
+      title: lines[0] || fallback,
+      body: lines.slice(1).join("\n"),
+    };
+  }
+
   function formatBookedAt(value) {
     if (!value) return translate("dashboardPage.tbd");
     const date = new Date(value);
@@ -3033,7 +3100,7 @@
       paginationContainer.innerHTML = `
         <p class="stitch-ui-pagination-summary"></p>
         <div class="stitch-ui-pagination-meta">
-          <label class="stitch-ui-page-size">
+          <label class="stitch-ui-page-size stitch-ui-dashboard-page-size">
             <span>${translate("dashboardPage.pageSize")}</span>
             <select id="stitch-dashboard-page-size" class="stitch-ui-page-size-select">
               ${pageOptions}
@@ -3325,6 +3392,24 @@
     return `${account.source_platform} / ${account.name}`;
   }
 
+  function getImportMethodLabel(method) {
+    const labels = {
+      manual_upload: { en: "Manual Upload", "zh-Hans": "手动上传", "zh-Hant": "手動上傳" },
+      manual_scan: { en: "Manual Sync Scan", "zh-Hans": "手动同步扫描", "zh-Hant": "手動同步掃描" },
+      scheduled_scan: { en: "Scheduled Sync Scan", "zh-Hans": "定时同步扫描", "zh-Hant": "定時同步掃描" },
+      directory_scan: { en: "Directory Scan", "zh-Hans": "目录扫描", "zh-Hant": "目錄掃描" },
+    };
+    if (!method) {
+      return currentLanguage === "en" ? "Not recorded" : currentLanguage === "zh-Hant" ? "未記錄" : "未记录";
+    }
+    return labels[method]?.[currentLanguage] || labels[method]?.en || (currentLanguage === "en" ? "Unknown" : "未知");
+  }
+
+  function getImportMethodTitle() {
+    if (currentLanguage === "en") return "Import Method";
+    return currentLanguage === "zh-Hant" ? "上傳方式" : "上传方式";
+  }
+
   function renderImportFileList(files, accountId) {
     if (!files.length) {
       return `
@@ -3347,11 +3432,13 @@
           ? `<p class="mt-1 text-[11px] leading-5 text-on-surface-variant break-words">${escapeHtml(item.analysis_summary)}</p>`
           : "";
         const targetAccountId = item.platform_account_id || accountId;
+        const methodLabel = getImportMethodLabel(item.import_method);
+        const filePathAttribute = item.file_path ? ` data-run-sync-file-path="${escapeHtml(item.file_path)}"` : "";
         const action = item.processed
           ? `<span class="ml-4 shrink-0 stitch-ui-import-action stitch-ui-import-action-success">${translate("common.processed")}</span>`
           : item.analysis_status === "unimportable"
             ? `<button data-show-import-analysis="${escapeHtml(item.file_name)}" class="ml-4 shrink-0 stitch-ui-import-action stitch-ui-import-action-danger">${getImportUiText("cannotImport")}</button>`
-            : `<button data-run-sync-file="${escapeHtml(item.file_name)}" data-platform-account-id="${targetAccountId}" class="ml-4 shrink-0 stitch-ui-import-action stitch-ui-import-action-primary">${getImportUiText("importAction")}</button>`;
+            : `<button data-run-sync-file="${escapeHtml(item.file_name)}"${filePathAttribute} data-platform-account-id="${targetAccountId}" class="ml-4 shrink-0 stitch-ui-import-action stitch-ui-import-action-primary">${getImportUiText("importAction")}</button>`;
         return `
           <div class="flex items-center justify-between p-4 bg-surface-container-low rounded-lg">
             <div class="flex items-center gap-3 min-w-0">
@@ -3359,6 +3446,7 @@
               <div class="min-w-0">
                 <p class="text-sm font-semibold truncate">${item.file_name}</p>
                 <p class="mt-1 text-[11px] text-on-surface-variant">${translate("importsPage.uploadTime")}: ${formatDateTime(item.uploaded_at)}</p>
+                <p class="text-[11px] text-on-surface-variant">${getImportMethodTitle()}: ${escapeHtml(methodLabel)}</p>
                 ${summary}
                 <p class="text-[10px] uppercase text-on-surface-variant">${formatBytes(item.size_bytes)} · ${stateLabel}</p>
               </div>
@@ -4034,7 +4122,14 @@
           try {
             await uploadSelectedFile(file);
           } catch (error) {
-            alert(formatRequestError(error, translate("common.uploadFailed")));
+            const message = splitRequestErrorMessage(error, translate("common.uploadFailed"));
+            showSystemToast({
+              tone: "warning",
+              icon: "inventory_2",
+              title: message.title,
+              body: message.body,
+              container: uploadCard,
+            });
           }
         }
       });
@@ -4048,7 +4143,14 @@
           try {
             await uploadSelectedFile(file);
           } catch (error) {
-            alert(formatRequestError(error, translate("common.uploadFailed")));
+            const message = splitRequestErrorMessage(error, translate("common.uploadFailed"));
+            showSystemToast({
+              tone: "warning",
+              icon: "inventory_2",
+              title: message.title,
+              body: message.body,
+              container: uploadCard,
+            });
           }
         }
         fileInput.value = "";
@@ -4060,6 +4162,7 @@
       if (processButton) {
         const accountId = processButton.getAttribute("data-platform-account-id");
         const fileName = processButton.getAttribute("data-run-sync-file");
+        const filePath = processButton.getAttribute("data-run-sync-file-path");
         if (!accountId || !fileName) return;
         processButton.textContent = translate("common.processing");
         try {
@@ -4069,13 +4172,20 @@
             body: JSON.stringify({
               platform_account_id: Number(accountId),
               file_name: fileName,
+              file_path: filePath || undefined,
               trigger_mode: "manual",
             }),
           });
           await refreshImportPanels();
         } catch (error) {
           processButton.textContent = getImportUiText("importAction");
-          alert(formatRequestError(error, translate("common.requestFailed")));
+          const message = splitRequestErrorMessage(error, translate("common.requestFailed"));
+          showSystemToast({
+            tone: "warning",
+            icon: "sync_problem",
+            title: message.title,
+            body: message.body,
+          });
           return;
         }
         processButton.textContent = getImportUiText("importAction");
@@ -8095,52 +8205,8 @@ async function hydrateOrderStats() {
     }
 
     function showEmailSyncToast({ tone = "success", title, body, metrics = [] }) {
-      let viewport = qs("[data-email-sync-toast-viewport]");
-      if (!viewport) {
-        viewport = document.createElement("div");
-        viewport.dataset.emailSyncToastViewport = "true";
-        viewport.setAttribute("aria-live", "polite");
-        viewport.setAttribute("aria-atomic", "true");
-        document.body.appendChild(viewport);
-      }
-
-      const toast = document.createElement("section");
-      toast.className = `stitch-ui-email-sync-toast is-${tone}`;
-      toast.setAttribute("role", tone === "danger" ? "alert" : "status");
       const icon = tone === "danger" ? "error" : tone === "warning" ? "info" : "mark_email_read";
-      const metricMarkup = metrics.length
-        ? `<div class="stitch-ui-email-sync-toast-metrics">${metrics.map((metric) => `
-            <div>
-              <span>${escapeHtml(metric.label)}</span>
-              <strong>${escapeHtml(metric.value)}</strong>
-            </div>
-          `).join("")}</div>`
-        : "";
-      toast.innerHTML = `
-        <div class="stitch-ui-email-sync-toast-icon">
-          <span class="material-symbols-outlined">${icon}</span>
-        </div>
-        <div class="stitch-ui-email-sync-toast-copy">
-          <h4>${escapeHtml(title)}</h4>
-          ${body ? `<p>${escapeHtml(body)}</p>` : ""}
-          ${metricMarkup}
-        </div>
-        <button type="button" class="stitch-ui-email-sync-toast-close" aria-label="Close">
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      `;
-      viewport.replaceChildren(toast);
-      requestAnimationFrame(() => toast.classList.add("is-visible"));
-      const closeToast = () => {
-        toast.classList.remove("is-visible");
-        window.setTimeout(() => {
-          if (toast.parentElement === viewport) {
-            toast.remove();
-          }
-        }, 220);
-      };
-      qs(".stitch-ui-email-sync-toast-close", toast)?.addEventListener("click", closeToast);
-      window.setTimeout(closeToast, tone === "success" ? 5200 : 7200);
+      showSystemToast({ tone, title, body, metrics, icon });
     }
 
     function showEmailConfirmDialog({ title, body, confirmLabel, cancelLabel }) {

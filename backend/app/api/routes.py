@@ -516,7 +516,7 @@ async def post_upload_order_file(
                 "detail": str(exc),
             },
         )
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception:
         logger.exception(
             "upload.failed",
@@ -610,7 +610,13 @@ def post_sync_file_job(
         },
     )
     try:
-        task_run = run_sync_for_file(db, payload.platform_account_id, payload.file_name, payload.trigger_mode)
+        task_run = run_sync_for_file(
+            db,
+            payload.platform_account_id,
+            payload.file_name,
+            payload.trigger_mode,
+            file_path=payload.file_path,
+        )
     except ValueError as exc:
         logger.warning(
             "sync.file_request_failed",

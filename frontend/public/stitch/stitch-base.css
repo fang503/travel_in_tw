@@ -542,6 +542,7 @@ header .relative > .material-symbols-outlined {
   align-self: center !important;
 }
 
+[data-system-toast-viewport],
 [data-email-sync-toast-viewport] {
   position: fixed !important;
   top: 5rem !important;
@@ -551,6 +552,16 @@ header .relative > .material-symbols-outlined {
   pointer-events: none !important;
 }
 
+[data-system-toast-viewport="local"] {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  z-index: 5 !important;
+  width: 100% !important;
+  margin: -0.5rem 0 1rem !important;
+}
+
+.stitch-ui-system-toast,
 .stitch-ui-email-sync-toast {
   display: grid !important;
   grid-template-columns: 2.5rem minmax(0, 1fr) 2rem !important;
@@ -569,11 +580,13 @@ header .relative > .material-symbols-outlined {
     transform 0.22s ease !important;
 }
 
+.stitch-ui-system-toast.is-visible,
 .stitch-ui-email-sync-toast.is-visible {
   opacity: 1 !important;
   transform: translateY(0) scale(1) !important;
 }
 
+.stitch-ui-system-toast-icon,
 .stitch-ui-email-sync-toast-icon {
   display: inline-flex !important;
   width: 2.5rem !important;
@@ -585,16 +598,19 @@ header .relative > .material-symbols-outlined {
   color: #00346f !important;
 }
 
+.stitch-ui-system-toast.is-danger .stitch-ui-system-toast-icon,
 .stitch-ui-email-sync-toast.is-danger .stitch-ui-email-sync-toast-icon {
   background: rgba(186, 26, 26, 0.08) !important;
   color: #ba1a1a !important;
 }
 
+.stitch-ui-system-toast.is-warning .stitch-ui-system-toast-icon,
 .stitch-ui-email-sync-toast.is-warning .stitch-ui-email-sync-toast-icon {
   background: rgba(180, 83, 9, 0.1) !important;
   color: #b45309 !important;
 }
 
+.stitch-ui-system-toast-copy h4,
 .stitch-ui-email-sync-toast-copy h4 {
   margin: 0 !important;
   color: #00346f !important;
@@ -604,14 +620,17 @@ header .relative > .material-symbols-outlined {
   line-height: 1.35 !important;
 }
 
+.stitch-ui-system-toast.is-danger .stitch-ui-system-toast-copy h4,
 .stitch-ui-email-sync-toast.is-danger .stitch-ui-email-sync-toast-copy h4 {
   color: #7f1d1d !important;
 }
 
+.stitch-ui-system-toast.is-warning .stitch-ui-system-toast-copy h4,
 .stitch-ui-email-sync-toast.is-warning .stitch-ui-email-sync-toast-copy h4 {
   color: #78350f !important;
 }
 
+.stitch-ui-system-toast-copy p,
 .stitch-ui-email-sync-toast-copy p {
   margin: 0.25rem 0 0 !important;
   color: var(--stitch-ui-text-secondary) !important;
@@ -619,6 +638,7 @@ header .relative > .material-symbols-outlined {
   line-height: 1.45 !important;
 }
 
+.stitch-ui-system-toast-metrics,
 .stitch-ui-email-sync-toast-metrics {
   display: grid !important;
   grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)) !important;
@@ -626,6 +646,7 @@ header .relative > .material-symbols-outlined {
   margin-top: 0.75rem !important;
 }
 
+.stitch-ui-system-toast-metrics div,
 .stitch-ui-email-sync-toast-metrics div {
   min-width: 0 !important;
   border-radius: 0.5rem !important;
@@ -633,6 +654,7 @@ header .relative > .material-symbols-outlined {
   padding: 0.5rem 0.625rem !important;
 }
 
+.stitch-ui-system-toast-metrics span,
 .stitch-ui-email-sync-toast-metrics span {
   display: block !important;
   color: var(--stitch-ui-text-secondary) !important;
@@ -641,6 +663,7 @@ header .relative > .material-symbols-outlined {
   line-height: 1.2 !important;
 }
 
+.stitch-ui-system-toast-metrics strong,
 .stitch-ui-email-sync-toast-metrics strong {
   display: block !important;
   margin-top: 0.25rem !important;
@@ -651,6 +674,7 @@ header .relative > .material-symbols-outlined {
   line-height: 1 !important;
 }
 
+.stitch-ui-system-toast-close,
 .stitch-ui-email-sync-toast-close {
   display: inline-flex !important;
   width: 2rem !important;
@@ -666,11 +690,13 @@ header .relative > .material-symbols-outlined {
     color 0.18s ease !important;
 }
 
+.stitch-ui-system-toast-close:hover,
 .stitch-ui-email-sync-toast-close:hover {
   background: rgba(15, 23, 42, 0.06) !important;
   color: var(--stitch-ui-text) !important;
 }
 
+.stitch-ui-system-toast-close .material-symbols-outlined,
 .stitch-ui-email-sync-toast-close .material-symbols-outlined {
   font-size: 1.125rem !important;
 }
@@ -1017,6 +1043,33 @@ header .relative > .material-symbols-outlined {
   color: var(--stitch-ui-text) !important;
   font-weight: 600 !important;
   box-shadow: none !important;
+}
+
+.stitch-ui-dashboard-page-size {
+  min-height: 1.875rem !important;
+  padding: 0.1875rem 0.5rem !important;
+  gap: 0.375rem !important;
+  border-radius: 0.5rem !important;
+  background: rgba(248, 250, 252, 0.95) !important;
+  color: var(--stitch-ui-text-secondary) !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.stitch-ui-dashboard-page-size .stitch-ui-page-size-select {
+  width: 3rem !important;
+  min-width: 3rem !important;
+  min-height: 1.5rem !important;
+  padding: 0 1.125rem 0 0.25rem !important;
+  font-size: 0.8125rem !important;
+  line-height: 1 !important;
+}
+
+.stitch-ui-dashboard-page-size:focus-within {
+  border-color: rgba(0, 95, 184, 0.38) !important;
+  background: var(--stitch-ui-surface) !important;
+  box-shadow: 0 0 0 2px rgba(0, 95, 184, 0.1) !important;
 }
 
 .stitch-ui-pagination {

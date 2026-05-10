@@ -1,11 +1,12 @@
 from pathlib import Path
+import hashlib
 import logging
 import shutil
 import tempfile
 from datetime import datetime
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect, select, text
 
 from app.services.ai_import_preprocess_service import AIPreprocessDecision, AISheetDecision
 from app.services.ai_preprocess_settings_service import get_effective_ai_runtime_config, resolve_ai_base_url
@@ -191,10 +192,150 @@ def test_can_upload_import_file(client: TestClient, auth_headers: dict[str, str]
     )
     assert upload_resp.status_code == 200
     assert upload_resp.json()["file_name"].startswith("uploaded")
+    assert upload_resp.json()["import_method"] == "manual_upload"
 
     files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
     assert files_resp.status_code == 200
     assert len(files_resp.json()) == 1
+    assert files_resp.json()[0]["import_method"] == "manual_upload"
+    assert Path(files_resp.json()[0]["file_path"]).parent != import_dir
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_upload_history_works_without_account_import_dir(client: TestClient, auth_headers: dict[str, str]) -> None:
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Upload Only Account",
+            "source_platform": "KKday",
+            "import_dir": "",
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    upload_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("upload-only.csv", b"order no,customer name,product name\nU-001,Tester,Trip", "text/csv")},
+        headers=auth_headers,
+    )
+    assert upload_resp.status_code == 200
+    payload = upload_resp.json()
+    assert payload["import_method"] == "manual_upload"
+    assert "import-uploads" in payload["file_path"]
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    files = files_resp.json()
+    assert len(files) == 1
+    assert files[0]["file_name"].startswith("upload-only")
+    assert files[0]["import_method"] == "manual_upload"
+
+
+def test_legacy_upload_audit_marks_history_as_manual_upload(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    from app.db import session as db_session
+    from app.models import AuditLog, ImportFileAnalysis
+
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    upload_path = tmp_dir / "kkday_orders.csv"
+    shutil.copy2(sample_dir / "kkday_orders.csv", upload_path)
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Legacy Upload Audit Account",
+            "source_platform": "KKday",
+            "import_dir": "",
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    with db_session.SessionLocal() as db:
+        db.add(
+            ImportFileAnalysis(
+                platform_account_id=account_id,
+                file_name=upload_path.name,
+                file_path=str(upload_path),
+                file_fingerprint=hashlib.sha256(upload_path.read_bytes()).hexdigest(),
+                analysis_status="unimportable",
+                import_method="directory_scan",
+                summary="无法导入",
+            )
+        )
+        db.add(
+            AuditLog(
+                actor="system",
+                action="upload_import_file",
+                target_type="platform_account",
+                target_id=str(account_id),
+                detail={"file_name": upload_path.name, "path": str(upload_path)},
+                message=f"上传导入文件 {upload_path.name}",
+            )
+        )
+        db.commit()
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    files = files_resp.json()
+    assert len(files) == 1
+    assert files[0]["file_name"] == upload_path.name
+    assert files[0]["import_method"] == "manual_upload"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_manual_upload_method_is_not_downgraded_by_directory_scan(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    from app.db import session as db_session
+    from app.models import ImportFileAnalysis, PlatformAccount
+    from app.services.sync_service import ensure_import_file_analysis
+
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    upload_path = tmp_dir / "kkday_orders.csv"
+    shutil.copy2(sample_dir / "kkday_orders.csv", upload_path)
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Manual Upload Priority Account",
+            "source_platform": "KKday",
+            "import_dir": str(tmp_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    with db_session.SessionLocal() as db:
+        account = db.get(PlatformAccount, account_id)
+        ensure_import_file_analysis(
+            db,
+            account,
+            upload_path,
+            hashlib.sha256(upload_path.read_bytes()).hexdigest(),
+            import_method="manual_upload",
+        )
+        ensure_import_file_analysis(
+            db,
+            account,
+            upload_path,
+            hashlib.sha256(upload_path.read_bytes()).hexdigest(),
+            import_method="manual_scan",
+        )
+        analysis = db.scalar(
+            select(ImportFileAnalysis).where(
+                ImportFileAnalysis.platform_account_id == account_id,
+                ImportFileAnalysis.file_path == str(upload_path),
+            )
+        )
+        assert analysis.import_method == "manual_upload"
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
@@ -247,7 +388,10 @@ def test_platform_account_can_update_and_delete(client: TestClient, auth_headers
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-def test_duplicate_upload_creates_timestamped_file(client: TestClient, auth_headers: dict[str, str]) -> None:
+def test_same_name_new_fingerprint_upload_creates_timestamped_file(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
     tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
     import_dir = tmp_dir / "imports"
     import_dir.mkdir()
@@ -270,13 +414,13 @@ def test_duplicate_upload_creates_timestamped_file(client: TestClient, auth_head
     )
     second_resp = client.post(
         f"/api/platform-accounts/{account_id}/upload-order-file",
-        files={"file": ("same.csv", b"order no,customer name,product name\nU-001,Tester,Trip", "text/csv")},
+        files={"file": ("same.csv", b"order no,customer name,product name\nU-002,Tester,Trip", "text/csv")},
         headers=auth_headers,
     )
 
     assert first_resp.status_code == 200
     assert second_resp.status_code == 200
-    assert first_resp.json()["fingerprint"] == second_resp.json()["fingerprint"]
+    assert first_resp.json()["fingerprint"] != second_resp.json()["fingerprint"]
     assert first_resp.json()["file_name"] != second_resp.json()["file_name"]
     assert second_resp.json()["file_name"].startswith("same-")
 
@@ -286,7 +430,7 @@ def test_duplicate_upload_creates_timestamped_file(client: TestClient, auth_head
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-def test_duplicate_upload_remains_pending_and_can_sync_again(client: TestClient, auth_headers: dict[str, str]) -> None:
+def test_same_name_same_fingerprint_upload_is_rejected(client: TestClient, auth_headers: dict[str, str]) -> None:
     tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
     import_dir = tmp_dir / "imports"
     import_dir.mkdir()
@@ -304,45 +448,235 @@ def test_duplicate_upload_remains_pending_and_can_sync_again(client: TestClient,
     sample_path = Path(__file__).resolve().parents[1] / "kkday_orders.csv"
     payload = sample_path.read_bytes()
 
-    client.post(
+    first_upload = client.post(
         f"/api/platform-accounts/{account_id}/upload-order-file",
         files={"file": ("same.csv", payload, "text/csv")},
         headers=auth_headers,
     )
-    first_sync = client.post(
-        "/api/sync-jobs/run",
-        json={"platform_account_id": account_id, "trigger_mode": "manual"},
-        headers=auth_headers,
-    )
-    assert first_sync.status_code == 200
-    assert first_sync.json()["created_orders"] == 3
-
     second_upload = client.post(
         f"/api/platform-accounts/{account_id}/upload-order-file",
         files={"file": ("same.csv", payload, "text/csv")},
         headers=auth_headers,
     )
-    assert second_upload.status_code == 200
+    assert first_upload.status_code == 200
+    assert second_upload.status_code == 400
+    assert "已处理过" in second_upload.json()["detail"]
 
     files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
-    files = files_resp.json()
-    pending_duplicates = [item for item in files if item["file_name"] == second_upload.json()["file_name"]]
-    assert len(pending_duplicates) == 1
-    assert pending_duplicates[0]["processed"] is False
+    assert files_resp.status_code == 200
+    assert len(files_resp.json()) == 1
+    shutil.rmtree(tmp_dir, ignore_errors=True)
 
+
+def test_timestamped_duplicate_upload_is_rejected_by_original_name(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Timestamped Duplicate Upload Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    upload_history_dir = import_dir / ".stitch-upload-history" / str(account_id)
+    upload_history_dir.mkdir(parents=True)
+    (upload_history_dir / "same.csv").write_bytes(b"stale local file")
+    payload = b"order no,customer name,product name\nU-001,Tester,Trip"
+
+    first_upload = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("same.csv", payload, "text/csv")},
+        headers=auth_headers,
+    )
+    second_upload = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("same.csv", payload, "text/csv")},
+        headers=auth_headers,
+    )
+
+    assert first_upload.status_code == 200
+    assert first_upload.json()["file_name"].startswith("same-")
+    assert second_upload.status_code == 400
+    assert "\u5df2\u5904\u7406\u8fc7" in second_upload.json()["detail"]
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    assert len(files_resp.json()) == 1
+    assert files_resp.json()[0]["file_name"] == first_upload.json()["file_name"]
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_legacy_timestamped_duplicate_upload_is_rejected_by_derived_original_name(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.db import session as db_session
+    from app.models import ImportFileAnalysis
+
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Legacy Timestamped Duplicate Upload Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    upload_history_dir = import_dir / ".stitch-upload-history" / str(account_id)
+    upload_history_dir.mkdir(parents=True)
+    existing_file = upload_history_dir / "same-20260510093800976066.csv"
+    payload = b"order no,customer name,product name\nU-001,Tester,Trip"
+    existing_file.write_bytes(payload)
+    fingerprint = hashlib.sha256(payload).hexdigest()
+    with db_session.SessionLocal() as db:
+        db.add(
+            ImportFileAnalysis(
+                platform_account_id=account_id,
+                file_name=existing_file.name,
+                file_path=str(existing_file),
+                file_fingerprint=fingerprint,
+                analysis_status="unimportable",
+                import_method="manual_upload",
+                summary="",
+                transformed=False,
+            )
+        )
+        db.commit()
+
+    duplicate_upload = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("same.csv", payload, "text/csv")},
+        headers=auth_headers,
+    )
+
+    assert duplicate_upload.status_code == 400
+    assert "\u5df2\u5904\u7406\u8fc7" in duplicate_upload.json()["detail"]
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    assert len(files_resp.json()) == 1
+    assert files_resp.json()[0]["file_name"] == existing_file.name
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_different_name_same_fingerprint_upload_is_allowed(client: TestClient, auth_headers: dict[str, str]) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Same Fingerprint Different Name Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    payload = b"order no,customer name,product name\nU-001,Tester,Trip"
+
+    first_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("first.csv", payload, "text/csv")},
+        headers=auth_headers,
+    )
+    second_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("second.csv", payload, "text/csv")},
+        headers=auth_headers,
+    )
+
+    assert first_resp.status_code == 200
+    assert second_resp.status_code == 200
+    assert first_resp.json()["fingerprint"] == second_resp.json()["fingerprint"]
+    assert first_resp.json()["file_name"] == "first.csv"
+    assert second_resp.json()["file_name"] == "second.csv"
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    assert {item["file_name"] for item in files_resp.json()} == {"first.csv", "second.csv"}
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_same_path_new_fingerprint_syncs_again(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    target_file = import_dir / "fixed_name.csv"
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Fingerprint Resync Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    sample_payload = (sample_dir / "kkday_orders.csv").read_text(encoding="utf-8-sig")
+    target_file.write_text(
+        sample_payload.replace("26KKTEST001", "FP-001").replace("26KKTEST002", "FP-002"),
+        encoding="utf-8-sig",
+    )
+    first_sync = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "scheduled"},
+        headers=auth_headers,
+    )
+    assert first_sync.status_code == 200
+    assert first_sync.json()["created_orders"] == 2
+
+    target_file.write_text(
+        sample_payload.replace("26KKTEST001", "FP-003").replace("26KKTEST002", "FP-004"),
+        encoding="utf-8-sig",
+    )
     second_sync = client.post(
         "/api/sync-jobs/run",
-        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        json={"platform_account_id": account_id, "trigger_mode": "scheduled"},
         headers=auth_headers,
     )
     assert second_sync.status_code == 200
-    assert second_sync.json()["files_scanned"] == 2
-    assert second_sync.json()["created_orders"] == 0
-    assert second_sync.json()["updated_orders"] == 3
+    assert second_sync.json()["created_orders"] == 2
+
+    orders_resp = client.get("/api/orders", params={"platform_account_id": account_id}, headers=auth_headers)
+    assert orders_resp.status_code == 200
+    order_ids = {item["platform_order_id"] for item in orders_resp.json()}
+    assert {"FP-001", "FP-002", "FP-003", "FP-004"}.issubset(order_ids)
+
+    batches_resp = client.get("/api/import-batches", params={"platform_account_id": account_id}, headers=auth_headers)
+    assert batches_resp.status_code == 200
+    batches = batches_resp.json()
+    assert len(batches) == 2
+    batch_names = {item["file_name"] for item in batches}
+    assert "fixed_name.csv" in batch_names
+    assert any(item.startswith("fixed_name-") for item in batch_names)
+    assert len({item["file_fingerprint"] for item in batches}) == 2
 
     files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
-    refreshed_files = {item["file_name"]: item for item in files_resp.json()}
-    assert refreshed_files[second_upload.json()["file_name"]]["processed"] is True
+    assert files_resp.status_code == 200
+    history_names = {item["file_name"] for item in files_resp.json()}
+    assert "fixed_name.csv" in history_names
+    assert any(item.startswith("fixed_name-") for item in history_names)
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
@@ -436,6 +770,131 @@ def test_empty_import_dir_does_not_scan_working_directory(client: TestClient, au
     assert files_resp.json() == []
 
 
+def test_import_file_history_excludes_unscanned_directory_files(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    shutil.copy2(sample_dir / "kkday_orders.csv", import_dir / "existing.csv")
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "History Directory Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    before_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert before_resp.status_code == 200
+    assert before_resp.json() == []
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "scheduled"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+
+    after_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert after_resp.status_code == 200
+    files = after_resp.json()
+    assert len(files) == 1
+    assert files[0]["file_name"] == "existing.csv"
+    assert files[0]["import_method"] == "scheduled_scan"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_manual_sync_scan_is_labeled_in_import_file_history(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    shutil.copy2(sample_dir / "kkday_orders.csv", import_dir / "manual.csv")
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Manual Scan History Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    sync_resp = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "manual"},
+        headers=auth_headers,
+    )
+    assert sync_resp.status_code == 200
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    files = files_resp.json()
+    assert len(files) == 1
+    assert files[0]["file_name"] == "manual.csv"
+    assert files[0]["import_method"] == "manual_scan"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_scheduled_scan_skips_same_name_same_fingerprint(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    shutil.copy2(sample_dir / "kkday_orders.csv", import_dir / "scheduled.csv")
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Scheduled Duplicate Skip Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+
+    first_sync = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "scheduled"},
+        headers=auth_headers,
+    )
+    second_sync = client.post(
+        "/api/sync-jobs/run",
+        json={"platform_account_id": account_id, "trigger_mode": "scheduled"},
+        headers=auth_headers,
+    )
+
+    assert first_sync.status_code == 200
+    assert second_sync.status_code == 200
+    assert first_sync.json()["created_orders"] == 2
+    assert second_sync.json()["created_orders"] == 0
+    assert second_sync.json()["updated_orders"] == 0
+
+    files_resp = client.get(f"/api/platform-accounts/{account_id}/import-files", headers=auth_headers)
+    assert files_resp.status_code == 200
+    files = files_resp.json()
+    assert len(files) == 1
+    assert files[0]["file_name"] == "scheduled.csv"
+    assert files[0]["import_method"] == "scheduled_scan"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def test_run_file_endpoint_processes_only_selected_file(client: TestClient, auth_headers: dict[str, str], sample_dir: Path) -> None:
     tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
     import_dir = tmp_dir / "imports"
@@ -460,7 +919,13 @@ def test_run_file_endpoint_processes_only_selected_file(client: TestClient, auth
     )
     second_upload = client.post(
         f"/api/platform-accounts/{account_id}/upload-order-file",
-        files={"file": ("kkday_orders.csv", source_bytes, "text/csv")},
+        files={
+            "file": (
+                "kkday_orders.csv",
+                source_bytes.replace(b"26KKTEST001", b"26KKTEST101").replace(b"26KKTEST002", b"26KKTEST102"),
+                "text/csv",
+            )
+        },
         headers=auth_headers,
     )
     assert first_upload.status_code == 200
@@ -482,6 +947,44 @@ def test_run_file_endpoint_processes_only_selected_file(client: TestClient, auth
     files = {item["file_name"]: item for item in files_resp.json()}
     assert files[first_upload.json()["file_name"]]["processed"] is True
     assert files[second_upload.json()["file_name"]]["processed"] is False
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_run_file_endpoint_rejects_duplicate_uploaded_file(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    sample_dir: Path,
+) -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "Single File Duplicate Upload Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    account_id = create_resp.json()["id"]
+    source_bytes = (sample_dir / "kkday_orders.csv").read_bytes()
+
+    first_upload = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("kkday_orders.csv", source_bytes, "text/csv")},
+        headers=auth_headers,
+    )
+    second_upload = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("kkday_orders.csv", source_bytes, "text/csv")},
+        headers=auth_headers,
+    )
+
+    assert first_upload.status_code == 200
+    assert second_upload.status_code == 400
+    assert "已处理过" in second_upload.json()["detail"]
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
@@ -860,7 +1363,12 @@ def test_upload_auto_preprocesses_alias_headers_into_importable_file(
 
     import_resp = client.post(
         "/api/sync-jobs/run-file",
-        json={"platform_account_id": account_id, "file_name": payload["file_name"], "trigger_mode": "manual"},
+        json={
+            "platform_account_id": account_id,
+            "file_name": payload["file_name"],
+            "file_path": payload["file_path"],
+            "trigger_mode": "manual",
+        },
         headers=auth_headers,
     )
     assert import_resp.status_code == 200
@@ -1280,7 +1788,12 @@ def test_upload_can_use_ai_preprocess_when_switch_is_enabled(
 
     import_resp = client.post(
         "/api/sync-jobs/run-file",
-        json={"platform_account_id": account_id, "file_name": payload["file_name"], "trigger_mode": "manual"},
+        json={
+            "platform_account_id": account_id,
+            "file_name": payload["file_name"],
+            "file_path": payload["file_path"],
+            "trigger_mode": "manual",
+        },
         headers=auth_headers,
     )
     assert import_resp.status_code == 200
@@ -1797,6 +2310,220 @@ def test_schema_compatibility_upgrade_adds_new_order_columns() -> None:
         assert "arrival_date" in columns
         assert "visa_option" in columns
         assert "source_batch_id" in columns
+    finally:
+        engine.dispose()
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_schema_compatibility_updates_import_batch_unique_key_to_include_fingerprint() -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    db_path = tmp_dir / "import-batch-key-compatibility.db"
+    engine = create_engine(f"sqlite:///{db_path}", future=True)
+
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE platform_accounts (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        name VARCHAR(120) NOT NULL,
+                        source_platform VARCHAR(32) NOT NULL,
+                        import_dir TEXT NOT NULL,
+                        is_active BOOLEAN NOT NULL,
+                        sync_interval_minutes INTEGER NOT NULL,
+                        last_synced_at DATETIME
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE import_batches (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        platform_account_id INTEGER NOT NULL,
+                        file_name VARCHAR(255) NOT NULL,
+                        file_path TEXT NOT NULL,
+                        file_fingerprint VARCHAR(64) NOT NULL,
+                        status VARCHAR(32) NOT NULL,
+                        success_count INTEGER NOT NULL,
+                        update_count INTEGER NOT NULL,
+                        exception_count INTEGER NOT NULL,
+                        raw_count INTEGER NOT NULL,
+                        error_message TEXT,
+                        created_at DATETIME NOT NULL,
+                        processed_at DATETIME,
+                        FOREIGN KEY(platform_account_id) REFERENCES platform_accounts (id),
+                        CONSTRAINT uq_import_batch_account_file_path UNIQUE (platform_account_id, file_path)
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO platform_accounts (
+                        id,
+                        name,
+                        source_platform,
+                        import_dir,
+                        is_active,
+                        sync_interval_minutes
+                    )
+                    VALUES (1, 'Legacy Account', 'KKday', 'imports', 1, 60)
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO import_batches (
+                        id,
+                        platform_account_id,
+                        file_name,
+                        file_path,
+                        file_fingerprint,
+                        status,
+                        success_count,
+                        update_count,
+                        exception_count,
+                        raw_count,
+                        created_at
+                    )
+                    VALUES (1, 1, 'fixed.csv', 'imports/fixed.csv', 'a' || substr(hex(randomblob(32)), 2), 'completed', 1, 0, 0, 1, CURRENT_TIMESTAMP)
+                    """
+                )
+            )
+
+        ensure_compatible_schema(engine)
+
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO import_batches (
+                        id,
+                        platform_account_id,
+                        file_name,
+                        file_path,
+                        file_fingerprint,
+                        status,
+                        success_count,
+                        update_count,
+                        exception_count,
+                        raw_count,
+                        created_at
+                    )
+                    VALUES (2, 1, 'fixed.csv', 'imports/fixed.csv', 'b' || substr(hex(randomblob(32)), 2), 'completed', 1, 0, 0, 1, CURRENT_TIMESTAMP)
+                    """
+                )
+            )
+            indexes = conn.execute(text("PRAGMA index_list('import_batches')")).mappings().all()
+            unique_index_columns = []
+            for index_row in indexes:
+                if index_row["unique"] != 1:
+                    continue
+                unique_index_columns.append(
+                    [
+                        column["name"]
+                        for column in conn.execute(text(f"PRAGMA index_info('{index_row['name']}')")).mappings().all()
+                    ]
+                )
+        assert ["platform_account_id", "file_path", "file_fingerprint"] in unique_index_columns
+    finally:
+        engine.dispose()
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_postgresql_schema_compatibility_drops_legacy_import_batch_path_key() -> None:
+    from app.db.schema import _drop_legacy_import_batch_path_key
+
+    class CapturingConnection:
+        def __init__(self) -> None:
+            self.statements: list[str] = []
+
+        def execute(self, statement) -> None:
+            self.statements.append(str(statement))
+
+    conn = CapturingConnection()
+
+    _drop_legacy_import_batch_path_key(conn, "postgresql")
+
+    assert conn.statements == [
+        "ALTER TABLE import_batches DROP CONSTRAINT IF EXISTS uq_import_batch_account_file_path",
+        "DROP INDEX IF EXISTS uq_import_batch_account_file_path",
+    ]
+
+
+def test_schema_compatibility_adds_original_file_name_to_import_file_analyses() -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    db_path = tmp_dir / "import-file-analysis-compatibility.db"
+    engine = create_engine(f"sqlite:///{db_path}", future=True)
+
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE import_file_analyses (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        platform_account_id INTEGER NOT NULL,
+                        file_name VARCHAR(255) NOT NULL,
+                        file_path TEXT NOT NULL,
+                        file_fingerprint VARCHAR(64) NOT NULL,
+                        analysis_status VARCHAR(32) NOT NULL,
+                        import_method VARCHAR(32),
+                        summary TEXT NOT NULL,
+                        detail_message TEXT,
+                        normalized_file_path TEXT,
+                        transformed BOOLEAN NOT NULL,
+                        created_at DATETIME NOT NULL,
+                        updated_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO import_file_analyses (
+                        id,
+                        platform_account_id,
+                        file_name,
+                        file_path,
+                        file_fingerprint,
+                        analysis_status,
+                        summary,
+                        transformed,
+                        created_at,
+                        updated_at
+                    )
+                    VALUES (
+                        1,
+                        1,
+                        'same-20260510093800976066.csv',
+                        'imports/same-20260510093800976066.csv',
+                        'abc',
+                        'unimportable',
+                        '',
+                        0,
+                        CURRENT_TIMESTAMP,
+                        CURRENT_TIMESTAMP
+                    )
+                    """
+                )
+            )
+
+        ensure_compatible_schema(engine)
+
+        columns = {item["name"] for item in inspect(engine).get_columns("import_file_analyses")}
+        with engine.begin() as conn:
+            original_name = conn.execute(
+                text("SELECT original_file_name FROM import_file_analyses WHERE id = 1")
+            ).scalar_one()
+        assert "original_file_name" in columns
+        assert original_name == "same-20260510093800976066.csv"
     finally:
         engine.dispose()
         shutil.rmtree(tmp_dir, ignore_errors=True)

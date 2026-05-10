@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections import Counter
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -51,6 +52,225 @@ TRACKED_FIELDS = [
     *STRUCTURED_ORDER_FIELDS,
 ]
 logger = get_logger(__name__)
+TIMESTAMPED_IMPORT_NAME_RE = re.compile(r"^(?P<stem>.+)-(?P<timestamp>\d{20})(?P<suffix>\.[^.]+)$")
+IMPORT_FILE_EXTENSIONS = {".csv", ".xlsx", ".xls"}
+IMPORT_METHOD_MANUAL_UPLOAD = "manual_upload"
+IMPORT_METHOD_MANUAL_SCAN = "manual_scan"
+IMPORT_METHOD_SCHEDULED_SCAN = "scheduled_scan"
+IMPORT_METHOD_DIRECTORY_SCAN = "directory_scan"
+IMPORT_METHODS = {
+    IMPORT_METHOD_MANUAL_UPLOAD,
+    IMPORT_METHOD_MANUAL_SCAN,
+    IMPORT_METHOD_SCHEDULED_SCAN,
+    IMPORT_METHOD_DIRECTORY_SCAN,
+}
+IMPORT_METHOD_PRIORITY = {
+    IMPORT_METHOD_DIRECTORY_SCAN: 0,
+    IMPORT_METHOD_MANUAL_SCAN: 1,
+    IMPORT_METHOD_SCHEDULED_SCAN: 1,
+    IMPORT_METHOD_MANUAL_UPLOAD: 2,
+}
+
+
+def normalize_import_method(import_method: str | None) -> str:
+    return import_method if import_method in IMPORT_METHODS else IMPORT_METHOD_DIRECTORY_SCAN
+
+
+def merge_import_method(current_method: str | None, incoming_method: str | None) -> str:
+    current = normalize_import_method(current_method)
+    incoming = normalize_import_method(incoming_method)
+    if IMPORT_METHOD_PRIORITY[incoming] >= IMPORT_METHOD_PRIORITY[current]:
+        return incoming
+    return current
+
+
+def get_account_import_dir(account: PlatformAccount) -> Path | None:
+    if not account.import_dir or not account.import_dir.strip():
+        return None
+    return Path(account.import_dir)
+
+
+def get_upload_import_dir(account: PlatformAccount) -> Path:
+    account_import_dir = get_account_import_dir(account)
+    if account_import_dir is not None:
+        return account_import_dir / ".stitch-upload-history" / str(account.id)
+    return Path(settings.import_upload_dir) / str(account.id)
+
+
+def get_scan_import_method(trigger_mode: str) -> str:
+    return IMPORT_METHOD_SCHEDULED_SCAN if trigger_mode == "scheduled" else IMPORT_METHOD_MANUAL_SCAN
+
+
+def derive_original_file_name(file_name: str | None) -> str | None:
+    if not file_name:
+        return None
+    safe_name = Path(file_name).name
+    match = TIMESTAMPED_IMPORT_NAME_RE.match(safe_name)
+    if not match:
+        return safe_name
+    return f"{match.group('stem')}{match.group('suffix')}"
+
+
+def import_file_analysis_matches_name(analysis: ImportFileAnalysis, file_name: str) -> bool:
+    safe_name = Path(file_name).name
+    candidate_names = {
+        analysis.file_name,
+        analysis.original_file_name,
+        derive_original_file_name(analysis.file_name),
+        derive_original_file_name(analysis.original_file_name),
+    }
+    return safe_name in {candidate for candidate in candidate_names if candidate}
+
+
+def get_import_file_analysis_by_name_and_fingerprint(
+    db: Session,
+    platform_account_id: int,
+    file_name: str,
+    fingerprint: str,
+) -> ImportFileAnalysis | None:
+    safe_name = Path(file_name).name
+    analyses = db.scalars(
+        select(ImportFileAnalysis)
+        .where(
+            ImportFileAnalysis.platform_account_id == platform_account_id,
+            ImportFileAnalysis.file_fingerprint == fingerprint,
+        )
+        .order_by(desc(ImportFileAnalysis.updated_at))
+    )
+    for analysis in analyses:
+        if import_file_analysis_matches_name(analysis, safe_name):
+            return analysis
+    return None
+
+
+def import_file_name_exists(db: Session, platform_account_id: int, file_name: str) -> bool:
+    safe_name = Path(file_name).name
+    safe_path = Path(safe_name)
+    timestamped_pattern = f"{safe_path.stem}-%{safe_path.suffix}"
+    analyses = db.scalars(
+        select(ImportFileAnalysis)
+        .where(
+            ImportFileAnalysis.platform_account_id == platform_account_id,
+            or_(
+                ImportFileAnalysis.file_name == safe_name,
+                ImportFileAnalysis.original_file_name == safe_name,
+                ImportFileAnalysis.file_name.like(timestamped_pattern),
+                ImportFileAnalysis.original_file_name.like(timestamped_pattern),
+            ),
+        )
+    )
+    return any(import_file_analysis_matches_name(analysis, safe_name) for analysis in analyses)
+
+
+def resolve_import_history_destination(
+    db: Session,
+    account: PlatformAccount,
+    original_filename: str,
+    fingerprint: str,
+    *,
+    duplicate_behavior: str,
+) -> Path | None:
+    import_dir = get_upload_import_dir(account)
+    import_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = Path(original_filename).name or "upload.xlsx"
+
+    existing_same_file = get_import_file_analysis_by_name_and_fingerprint(db, account.id, safe_name, fingerprint)
+    if existing_same_file is not None:
+        if duplicate_behavior == "error":
+            raise ValueError(f"文件 {safe_name} 已处理过")
+        logger.info(
+            "import_file.skipped_existing_name_fingerprint",
+            extra={
+                "platform_account_id": account.id,
+                "source_platform": account.source_platform,
+                "file_name": safe_name,
+                "file_fingerprint": fingerprint,
+            },
+        )
+        return None
+
+    destination = import_dir / safe_name
+    if import_file_name_exists(db, account.id, safe_name) or destination.exists():
+        destination = build_timestamped_destination(import_dir, destination)
+    return destination
+
+
+def save_scanned_import_file(
+    db: Session,
+    account: PlatformAccount,
+    source_path: Path,
+    import_method: str,
+) -> Path | None:
+    fingerprint = file_sha256(source_path)
+    destination = resolve_import_history_destination(
+        db,
+        account,
+        source_path.name,
+        fingerprint,
+        duplicate_behavior="skip",
+    )
+    if destination is None:
+        return None
+
+    shutil.copy2(source_path, destination)
+    ensure_import_file_analysis(
+        db,
+        account,
+        destination,
+        fingerprint,
+        import_method=import_method,
+        original_file_name=source_path.name,
+    )
+    return destination
+
+
+def stage_scanned_import_files(
+    db: Session,
+    account: PlatformAccount,
+    file_paths: list[Path],
+    import_method: str,
+) -> list[Path]:
+    staged_paths: list[Path] = []
+    for file_path in file_paths:
+        staged_path = save_scanned_import_file(db, account, file_path, import_method)
+        if staged_path is not None:
+            staged_paths.append(staged_path)
+    return staged_paths
+
+
+def has_upload_audit_log(db: Session, platform_account_id: int, file_name: str, file_path: str) -> bool:
+    logs = db.scalars(
+        select(AuditLog)
+        .where(
+            AuditLog.action == "upload_import_file",
+            AuditLog.target_id == str(platform_account_id),
+        )
+        .order_by(desc(AuditLog.created_at))
+        .limit(200)
+    )
+    for log in logs:
+        detail = log.detail or {}
+        detail_path = detail.get("path")
+        if detail_path and detail_path == file_path:
+            return True
+        if not detail_path and detail.get("file_name") == file_name:
+            return True
+    return False
+
+
+def resolve_import_method_for_analysis(db: Session, analysis: ImportFileAnalysis) -> str:
+    method = normalize_import_method(analysis.import_method)
+    if method == IMPORT_METHOD_DIRECTORY_SCAN and has_upload_audit_log(
+        db,
+        analysis.platform_account_id,
+        analysis.file_name,
+        analysis.file_path,
+    ):
+        analysis.import_method = IMPORT_METHOD_MANUAL_UPLOAD
+        db.add(analysis)
+        db.flush()
+        return IMPORT_METHOD_MANUAL_UPLOAD
+    return method
 
 
 def bootstrap_defaults(db: Session) -> None:
@@ -320,7 +540,7 @@ def list_task_runs(db: Session, limit: int = 100, platform_account_id: int | Non
     return list(db.scalars(stmt.order_by(desc(TaskRun.started_at)).limit(limit)))
 
 
-def list_import_files(db: Session, platform_account_id: int) -> list[ImportFileRead]:
+def _list_import_files_from_directory(db: Session, platform_account_id: int) -> list[ImportFileRead]:
     account = db.get(PlatformAccount, platform_account_id)
     if account is None:
         raise ValueError("平台账号不存在")
@@ -328,7 +548,7 @@ def list_import_files(db: Session, platform_account_id: int) -> list[ImportFileR
     if not account.import_dir or not account.import_dir.strip():
         return []
 
-    import_dir = Path(account.import_dir)
+    import_dir = get_upload_import_dir(account)
     if not import_dir.exists():
         return []
 
@@ -337,11 +557,18 @@ def list_import_files(db: Session, platform_account_id: int) -> list[ImportFileR
         if not file_path.is_file() or file_path.suffix.lower() not in {".csv", ".xlsx", ".xls"}:
             continue
         fingerprint = file_sha256(file_path)
-        analysis = ensure_import_file_analysis(db, account, file_path, fingerprint)
+        analysis = ensure_import_file_analysis(
+            db,
+            account,
+            file_path,
+            fingerprint,
+            import_method=IMPORT_METHOD_DIRECTORY_SCAN,
+        )
         batch = db.scalar(
             select(ImportBatch).where(
                 ImportBatch.platform_account_id == platform_account_id,
                 ImportBatch.file_path == str(file_path),
+                ImportBatch.file_fingerprint == fingerprint,
             )
         )
         file_rows.append(
@@ -367,6 +594,55 @@ def list_import_files(db: Session, platform_account_id: int) -> list[ImportFileR
     return file_rows
 
 
+def list_import_files(db: Session, platform_account_id: int) -> list[ImportFileRead]:
+    account = db.get(PlatformAccount, platform_account_id)
+    if account is None:
+        raise ValueError("平台账号不存在")
+
+    file_rows: list[ImportFileRead] = []
+    analyses = list(
+        db.scalars(
+            select(ImportFileAnalysis)
+            .where(ImportFileAnalysis.platform_account_id == platform_account_id)
+            .order_by(desc(ImportFileAnalysis.updated_at))
+        )
+    )
+    for analysis in analyses:
+        file_path = Path(analysis.file_path)
+        if not file_path.exists() or not file_path.is_file():
+            continue
+        fingerprint = analysis.file_fingerprint or file_sha256(file_path)
+        import_method = resolve_import_method_for_analysis(db, analysis)
+        batch = db.scalar(
+            select(ImportBatch).where(
+                ImportBatch.platform_account_id == platform_account_id,
+                ImportBatch.file_path == analysis.file_path,
+                ImportBatch.file_fingerprint == fingerprint,
+            )
+        )
+        file_rows.append(
+            ImportFileRead(
+                file_name=analysis.file_name,
+                file_path=analysis.file_path,
+                size_bytes=file_path.stat().st_size,
+                uploaded_at=datetime.fromtimestamp(file_path.stat().st_mtime),
+                processed=batch is not None,
+                fingerprint=fingerprint,
+                import_method=import_method,
+                batch_id=batch.id if batch else None,
+                batch_status=batch.status if batch else None,
+                processed_at=batch.processed_at if batch else None,
+                exception_count=batch.exception_count if batch else 0,
+                analysis_status=analysis.analysis_status,
+                analysis_summary=analysis.summary,
+                analysis_detail=analysis.detail_message,
+                normalized_file_name=Path(analysis.normalized_file_path).name if analysis.normalized_file_path else None,
+                transformed=analysis.transformed,
+            )
+        )
+    return file_rows
+
+
 def save_uploaded_import_file(
     db: Session,
     platform_account_id: int,
@@ -386,26 +662,43 @@ def save_uploaded_import_file(
             "source_path": str(source_path),
         },
     )
-    import_dir = Path(account.import_dir)
-    import_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = Path(original_filename).name
-    destination = import_dir / safe_name
-    if destination.exists():
-        destination = build_timestamped_destination(import_dir, destination)
+    fingerprint = file_sha256(source_path)
+    destination = resolve_import_history_destination(
+        db,
+        account,
+        original_filename,
+        fingerprint,
+        duplicate_behavior="error",
+    )
+    if destination is None:
+        raise ValueError(f"文件 {Path(original_filename).name} 已处理过")
 
     shutil.copy2(source_path, destination)
-    fingerprint = file_sha256(destination)
-    analysis = ensure_import_file_analysis(db, account, destination, fingerprint)
+    analysis = ensure_import_file_analysis(
+        db,
+        account,
+        destination,
+        fingerprint,
+        import_method=IMPORT_METHOD_MANUAL_UPLOAD,
+        original_file_name=original_filename,
+    )
     db.add(
         AuditLog(
             actor="system",
             action="upload_import_file",
             target_type="platform_account",
             target_id=str(platform_account_id),
-            detail={"file_name": destination.name, "path": str(destination)},
+            detail={
+                "file_name": destination.name,
+                "original_file_name": Path(original_filename).name,
+                "path": str(destination),
+                "import_method": IMPORT_METHOD_MANUAL_UPLOAD,
+            },
             message=f"上传导入文件 {destination.name}",
         )
     )
+    analysis.import_method = IMPORT_METHOD_MANUAL_UPLOAD
+    db.add(analysis)
     db.commit()
     logger.info(
         "import_file.saved",
@@ -425,6 +718,7 @@ def save_uploaded_import_file(
         uploaded_at=datetime.fromtimestamp(destination.stat().st_mtime),
         processed=False,
         fingerprint=fingerprint,
+        import_method=analysis.import_method if analysis else IMPORT_METHOD_MANUAL_UPLOAD,
         exception_count=0,
         analysis_status=analysis.analysis_status if analysis else None,
         analysis_summary=analysis.summary if analysis else None,
@@ -507,7 +801,13 @@ def run_sync_for_account(db: Session, platform_account_id: int, trigger_mode: st
     db.add(task_run)
     db.flush()
 
-    import_dir = Path(account.import_dir)
+    import_dir = get_account_import_dir(account)
+    if import_dir is None:
+        task_run.status = "failed"
+        task_run.message = "导入目录未配置"
+        task_run.finished_at = datetime.utcnow()
+        db.commit()
+        return task_run
     if not import_dir.exists():
         task_run.status = "failed"
         task_run.message = f"导入目录不存在: {import_dir}"
@@ -524,7 +824,20 @@ def run_sync_for_account(db: Session, platform_account_id: int, trigger_mode: st
         return task_run
 
     file_paths = collect_sync_file_paths(import_dir)
-    created_orders, updated_orders, exception_count = process_sync_files(db, account, task_run, file_paths)
+    staged_file_paths = stage_scanned_import_files(
+        db,
+        account,
+        file_paths,
+        get_scan_import_method(trigger_mode),
+    )
+    created_orders, updated_orders, exception_count = process_sync_files(
+        db,
+        account,
+        task_run,
+        staged_file_paths,
+        import_method=get_scan_import_method(trigger_mode),
+        files_scanned_count=len(file_paths),
+    )
 
     account.last_synced_at = datetime.utcnow()
     task_run.created_orders = created_orders
@@ -567,7 +880,7 @@ def run_sync_for_account(db: Session, platform_account_id: int, trigger_mode: st
     return task_run
 
 
-def run_sync_for_file(
+def _run_sync_for_file_from_account_dir(
     db: Session,
     platform_account_id: int,
     file_name: str,
@@ -608,15 +921,38 @@ def run_sync_for_file(
         )
         return task_run
 
-    target_path = import_dir / Path(file_name).name
-    if not target_path.exists() or not target_path.is_file():
+    source_path = import_dir / Path(file_name).name
+    if not source_path.exists() or not source_path.is_file():
         raise ValueError(f"文件不存在: {file_name}")
 
-    analysis = ensure_import_file_analysis(db, account, target_path, file_sha256(target_path))
+    target_path = save_scanned_import_file(db, account, source_path, get_scan_import_method(trigger_mode))
+    if target_path is None:
+        account.last_synced_at = datetime.utcnow()
+        task_run.files_scanned = 1
+        task_run.status = "completed"
+        task_run.finished_at = datetime.utcnow()
+        task_run.message = "文件已处理过，已跳过"
+        db.commit()
+        db.refresh(task_run)
+        return task_run
+
+    analysis = ensure_import_file_analysis(
+        db,
+        account,
+        target_path,
+        file_sha256(target_path),
+        import_method=get_scan_import_method(trigger_mode),
+    )
     if analysis.analysis_status != "importable":
         raise ValueError(analysis.detail_message or analysis.summary or "文件无法导入")
 
-    created_orders, updated_orders, exception_count = process_sync_files(db, account, task_run, [target_path])
+    created_orders, updated_orders, exception_count = process_sync_files(
+        db,
+        account,
+        task_run,
+        [target_path],
+        import_method=get_scan_import_method(trigger_mode),
+    )
 
     account.last_synced_at = datetime.utcnow()
     task_run.created_orders = created_orders
@@ -661,12 +997,106 @@ def run_sync_for_file(
     return task_run
 
 
+def run_sync_for_file(
+    db: Session,
+    platform_account_id: int,
+    file_name: str,
+    trigger_mode: str = "manual",
+    file_path: str | None = None,
+) -> TaskRun:
+    account = db.get(PlatformAccount, platform_account_id)
+    if account is None:
+        raise ValueError("平台账号不存在")
+
+    if file_path:
+        analysis_record = db.scalar(
+            select(ImportFileAnalysis).where(
+                ImportFileAnalysis.platform_account_id == platform_account_id,
+                ImportFileAnalysis.file_path == file_path,
+            )
+        )
+    else:
+        analysis_record = db.scalar(
+            select(ImportFileAnalysis)
+            .where(
+                ImportFileAnalysis.platform_account_id == platform_account_id,
+                ImportFileAnalysis.file_name == Path(file_name).name,
+            )
+            .order_by(desc(ImportFileAnalysis.updated_at))
+        )
+    if analysis_record is None:
+        return _run_sync_for_file_from_account_dir(db, platform_account_id, file_name, trigger_mode)
+    target_path = Path(analysis_record.file_path)
+    logger.info(
+        "sync.single_import_history_file_started",
+        extra={
+            "platform_account_id": platform_account_id,
+            "source_platform": account.source_platform,
+            "trigger_mode": trigger_mode,
+            "file_name": file_name,
+            "file_path": str(target_path),
+        },
+    )
+    task_run = TaskRun(platform_account_id=account.id, trigger_mode=trigger_mode, status="running")
+    db.add(task_run)
+    db.flush()
+
+    if not target_path.exists() or not target_path.is_file():
+        raise ValueError(f"文件不存在: {file_name}")
+
+    analysis = ensure_import_file_analysis(
+        db,
+        account,
+        target_path,
+        file_sha256(target_path),
+        import_method=analysis_record.import_method or IMPORT_METHOD_MANUAL_SCAN,
+    )
+    if analysis.analysis_status != "importable":
+        raise ValueError(analysis.detail_message or analysis.summary or "文件无法导入")
+
+    created_orders, updated_orders, exception_count = process_sync_files(
+        db,
+        account,
+        task_run,
+        [target_path],
+        import_method=analysis.import_method or IMPORT_METHOD_MANUAL_SCAN,
+    )
+
+    account.last_synced_at = datetime.utcnow()
+    task_run.created_orders = created_orders
+    task_run.updated_orders = updated_orders
+    task_run.exception_count = exception_count
+    task_run.status = "completed"
+    task_run.finished_at = datetime.utcnow()
+    task_run.message = f"完成单文件同步，新增 {created_orders}，更新 {updated_orders}，异常 {exception_count}"
+    db.add(
+        AuditLog(
+            actor="system",
+            action="run_sync_file",
+            target_type="platform_account",
+            target_id=str(account.id),
+            detail={
+                "trigger_mode": trigger_mode,
+                "file_name": target_path.name,
+                "file_path": str(target_path),
+                "created_orders": created_orders,
+                "updated_orders": updated_orders,
+                "exception_count": exception_count,
+            },
+            message=task_run.message,
+        )
+    )
+    db.commit()
+    db.refresh(task_run)
+    return task_run
+
+
 def collect_sync_file_paths(import_dir: Path) -> list[Path]:
     return sorted(
         [
             path
             for path in import_dir.iterdir()
-            if path.is_file() and path.suffix.lower() in {".csv", ".xlsx", ".xls"}
+            if path.is_file() and path.suffix.lower() in IMPORT_FILE_EXTENSIONS
         ]
     )
 
@@ -676,14 +1106,17 @@ def process_sync_files(
     account: PlatformAccount,
     task_run: TaskRun,
     file_paths: list[Path],
+    import_method: str = IMPORT_METHOD_MANUAL_SCAN,
+    files_scanned_count: int | None = None,
 ) -> tuple[int, int, int]:
-    task_run.files_scanned = len(file_paths)
+    task_run.files_scanned = files_scanned_count if files_scanned_count is not None else len(file_paths)
     logger.info(
         "sync.files_scanned",
         extra={
             "platform_account_id": account.id,
             "source_platform": account.source_platform,
-            "files_scanned": len(file_paths),
+            "files_scanned": task_run.files_scanned,
+            "files_staged": len(file_paths),
         },
     )
 
@@ -693,7 +1126,7 @@ def process_sync_files(
 
     for file_path in file_paths:
         fingerprint = file_sha256(file_path)
-        analysis = ensure_import_file_analysis(db, account, file_path, fingerprint)
+        analysis = ensure_import_file_analysis(db, account, file_path, fingerprint, import_method=import_method)
         if analysis.analysis_status != "importable":
             logger.info(
                 "sync.file_skipped_unimportable",
@@ -710,6 +1143,7 @@ def process_sync_files(
             select(ImportBatch).where(
                 ImportBatch.platform_account_id == account.id,
                 ImportBatch.file_path == str(file_path),
+                ImportBatch.file_fingerprint == fingerprint,
             )
         )
         if existing_batch is not None:
@@ -854,18 +1288,34 @@ def ensure_import_file_analysis(
     account: PlatformAccount,
     file_path: Path,
     fingerprint: str | None = None,
+    import_method: str | None = None,
+    original_file_name: str | None = None,
 ) -> ImportFileAnalysis:
+    incoming_original_file_name = Path(original_file_name).name if original_file_name else None
     analysis = db.scalar(
         select(ImportFileAnalysis).where(
             ImportFileAnalysis.platform_account_id == account.id,
             ImportFileAnalysis.file_path == str(file_path),
         )
     )
+    effective_original_file_name = incoming_original_file_name or (analysis.original_file_name if analysis else None) or file_path.name
     normalized_path_missing = bool(analysis and analysis.normalized_file_path and not Path(analysis.normalized_file_path).exists())
     if analysis is not None and analysis.file_fingerprint == (fingerprint or analysis.file_fingerprint) and not normalized_path_missing:
+        merged_method = merge_import_method(analysis.import_method, import_method)
+        changed = False
+        if not analysis.original_file_name:
+            analysis.original_file_name = effective_original_file_name
+            changed = True
+        if analysis.import_method != merged_method:
+            analysis.import_method = merged_method
+            changed = True
+        if changed:
+            db.add(analysis)
+            db.flush()
         return analysis
 
-    preprocessing_dir = Path(account.import_dir) / ".stitch-preprocessed"
+    preprocessing_base_dir = get_account_import_dir(account) or file_path.parent
+    preprocessing_dir = preprocessing_base_dir / ".stitch-preprocessed"
     result = analyze_import_file(account.source_platform, file_path, preprocessing_dir, db)
     if analysis is None:
         try:
@@ -873,8 +1323,10 @@ def ensure_import_file_analysis(
                 analysis = ImportFileAnalysis(
                     platform_account_id=account.id,
                     file_name=file_path.name,
+                    original_file_name=effective_original_file_name,
                     file_path=str(file_path),
                     file_fingerprint=fingerprint or file_sha256(file_path),
+                    import_method=normalize_import_method(import_method),
                 )
                 db.add(analysis)
                 db.flush()
@@ -889,7 +1341,9 @@ def ensure_import_file_analysis(
                 raise
 
     analysis.file_name = file_path.name
+    analysis.original_file_name = effective_original_file_name
     analysis.file_fingerprint = fingerprint or file_sha256(file_path)
+    analysis.import_method = merge_import_method(analysis.import_method, import_method)
     analysis.analysis_status = result.status
     analysis.summary = result.summary
     analysis.detail_message = result.detail_message

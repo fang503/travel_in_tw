@@ -12,7 +12,8 @@ class ImportBatch(Base):
         UniqueConstraint(
             "platform_account_id",
             "file_path",
-            name="uq_import_batch_account_file_path",
+            "file_fingerprint",
+            name="uq_import_batch_account_file_path_fingerprint",
         ),
     )
 
