@@ -64,7 +64,7 @@ from app.services.auth_service import (
     revoke_session,
     revoke_session_by_id,
 )
-from app.services.order_export_service import build_orders_csv
+from app.services.order_export_service import build_fulfillment_workbook, build_orders_csv, build_orders_xlsx
 from app.services.order_timeline_service import get_order_timeline
 from app.services.stats_service import get_order_stats_overview
 from app.services.sync_service import (
@@ -307,11 +307,17 @@ def get_orders(
     platform_account_id: int | None = None,
     source_platform: str | None = None,
     status: str | None = None,
+    change_type: str | None = None,
+    fulfillment_status: str | None = None,
     keyword: str | None = None,
     booked_date_from: date | None = None,
     booked_date_to: date | None = None,
     travel_date_from: date | None = None,
     travel_date_to: date | None = None,
+    fulfillment_service_type: str | None = None,
+    fulfillment_only: bool = False,
+    fulfillment_date_from: date | None = None,
+    fulfillment_date_to: date | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission(PERMISSION_ORDERS_VIEW)),
 ) -> list[OrderRead]:
@@ -325,11 +331,17 @@ def get_orders(
         platform_account_id=platform_account_id,
         source_platform=source_platform,
         status=status,
+        change_type=change_type,
+        fulfillment_status=fulfillment_status,
         keyword=keyword,
         booked_date_from=booked_date_from,
         booked_date_to=booked_date_to,
         travel_date_from=travel_date_from,
         travel_date_to=travel_date_to,
+        fulfillment_service_type=fulfillment_service_type,
+        fulfillment_only=fulfillment_only,
+        fulfillment_date_from=fulfillment_date_from,
+        fulfillment_date_to=fulfillment_date_to,
     )
 
 
@@ -338,11 +350,18 @@ def export_orders(
     platform_account_id: int | None = None,
     source_platform: str | None = None,
     status: str | None = None,
+    change_type: str | None = None,
+    fulfillment_status: str | None = None,
     keyword: str | None = None,
     booked_date_from: date | None = None,
     booked_date_to: date | None = None,
     travel_date_from: date | None = None,
     travel_date_to: date | None = None,
+    fulfillment_service_type: str | None = None,
+    fulfillment_only: bool = False,
+    fulfillment_date_from: date | None = None,
+    fulfillment_date_to: date | None = None,
+    export_format: str = "csv",
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission(PERMISSION_ORDERS_EXPORT)),
 ) -> Response:
@@ -356,17 +375,82 @@ def export_orders(
         platform_account_id=platform_account_id,
         source_platform=source_platform,
         status=status,
+        change_type=change_type,
+        fulfillment_status=fulfillment_status,
         keyword=keyword,
         booked_date_from=booked_date_from,
         booked_date_to=booked_date_to,
         travel_date_from=travel_date_from,
         travel_date_to=travel_date_to,
+        fulfillment_service_type=fulfillment_service_type,
+        fulfillment_only=fulfillment_only,
+        fulfillment_date_from=fulfillment_date_from,
+        fulfillment_date_to=fulfillment_date_to,
     )
+    normalized_export_format = export_format.strip().lower()
+    if normalized_export_format == "xlsx":
+        xlsx_content = build_orders_xlsx(orders)
+        return Response(
+            content=xlsx_content,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": 'attachment; filename="orders-export.xlsx"'},
+        )
     csv_content = build_orders_csv(orders)
     return Response(
         content=csv_content,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="orders-export.csv"'},
+    )
+
+
+@protected_router.get("/orders/fulfillment-export")
+def export_fulfillment_orders(
+    platform_account_id: int | None = None,
+    source_platform: str | None = None,
+    fulfillment_status: str | None = None,
+    keyword: str | None = None,
+    fulfillment_date_from: date | None = None,
+    fulfillment_date_to: date | None = None,
+    scope: str = "all",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission(PERMISSION_ORDERS_EXPORT)),
+) -> Response:
+    accessible_platform_account_ids = list_accessible_platform_account_ids(db, current_user)
+    if platform_account_id is not None:
+        ensure_platform_account_access(db, current_user, platform_account_id)
+
+    common_filters = {
+        "limit": 10000,
+        "accessible_platform_account_ids": accessible_platform_account_ids,
+        "platform_account_id": platform_account_id,
+        "source_platform": source_platform,
+        "fulfillment_status": fulfillment_status,
+        "keyword": keyword,
+        "fulfillment_date_from": fulfillment_date_from,
+        "fulfillment_date_to": fulfillment_date_to,
+    }
+    normalized_scope = scope.strip().lower().replace("-", "_")
+    if normalized_scope == "fast_track":
+        xlsx_content = build_fulfillment_workbook(
+            fast_track_orders=list_orders(db, fulfillment_service_type="fast_track", **common_filters),
+        )
+        filename = "fulfillment-fast-track.xlsx"
+    elif normalized_scope == "visa":
+        xlsx_content = build_fulfillment_workbook(
+            visa_orders=list_orders(db, fulfillment_service_type="visa", **common_filters),
+        )
+        filename = "fulfillment-visa.xlsx"
+    else:
+        xlsx_content = build_fulfillment_workbook(
+            fast_track_orders=list_orders(db, fulfillment_service_type="fast_track", **common_filters),
+            visa_orders=list_orders(db, fulfillment_service_type="visa", **common_filters),
+        )
+        filename = "fulfillment-orders.xlsx"
+
+    return Response(
+        content=xlsx_content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

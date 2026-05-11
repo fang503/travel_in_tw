@@ -142,7 +142,7 @@
         searchPlaceholder: "Search order statistics, platforms, or changes...",
         title: "Order Statistics Overview",
         subtitle: "Focus on order volume, status structure, and change history.",
-        exportReport: "Export CSV",
+        exportReport: "Export Data",
         resetFilters: "Reset",
         filterRange: "Time Range",
         filterPlatform: "Platform",
@@ -363,7 +363,7 @@
         searchPlaceholder: "搜索订单统计、平台或变更...",
         title: "订单统计概览",
         subtitle: "聚焦订单数量、状态结构和变更历史。",
-        exportReport: "导出 CSV",
+        exportReport: "导出数据",
         resetFilters: "重置",
         filterRange: "时间范围",
         filterPlatform: "平台",
@@ -573,7 +573,7 @@
         searchPlaceholder: "搜尋訂單統計、平台或變更...",
         title: "訂單統計概覽",
         subtitle: "聚焦訂單數量、狀態結構與變更歷史。",
-        exportReport: "匯出 CSV",
+        exportReport: "匯出資料",
         resetFilters: "重設",
         filterRange: "時間範圍",
         filterPlatform: "平台",
@@ -792,6 +792,8 @@
     title: "Fulfillment Center",
     subtitle: "Track visa and fast-track orders, verify traveler information, and review execution status.",
     refresh: "Refresh",
+    exportCsv: "Export Data",
+    exportFileName: "fulfillment-orders",
     kpiAll: "Open Fulfillment Orders",
     kpiAllNote: "Orders that already need execution follow-up.",
     kpiFastTrack: "Fast Track",
@@ -976,6 +978,8 @@
   });
 
   Object.assign(TRANSLATIONS["zh-Hans"].fulfillmentPage, {
+    exportCsv: "导出数据",
+    exportFileName: "履约中心订单",
     modeCaption: "服务看板",
     modeTitle: "履约服务视图",
     modeSubtitle: "在机场通关与签证流程之间切换，表格字段会跟随当前服务模式变化。",
@@ -1026,6 +1030,8 @@
   });
 
   Object.assign(TRANSLATIONS["zh-Hant"].fulfillmentPage, {
+    exportCsv: "匯出資料",
+    exportFileName: "履約中心訂單",
     modeCaption: "服務看板",
     modeTitle: "履約服務視圖",
     modeSubtitle: "在機場通關與簽證流程之間切換，表格欄位會跟隨目前服務模式變化。",
@@ -1866,7 +1872,7 @@
         tone = "danger";
       } else if (
         button.matches(
-          "[data-fulfillment-refresh], [data-stats-export], #email-sync-btn, #compose-email-btn, #add-email-account-btn, #account-save-btn, #platform-account-form button:not([type='button']), #user-access-form button:not([type='button']), #ai-preprocess-form button:not([type='button'])",
+          "[data-fulfillment-refresh], [data-fulfillment-export], [data-stats-export], #email-sync-btn, #compose-email-btn, #add-email-account-btn, #account-save-btn, #platform-account-form button:not([type='button']), #user-access-form button:not([type='button']), #ai-preprocess-form button:not([type='button'])",
         )
         || /bg-gradient-to-r|bg-primary/.test(className)
       ) {
@@ -4908,6 +4914,7 @@
     setText("[data-fulfillment-title]", translate("fulfillmentPage.title"));
     setText("[data-fulfillment-subtitle]", translate("fulfillmentPage.subtitle"));
     setText("[data-fulfillment-refresh-label]", translate("fulfillmentPage.refresh"));
+    setText("[data-fulfillment-export-label]", translate("fulfillmentPage.exportCsv"));
     setText('[data-fulfillment-kpi-label="all"]', translate("fulfillmentPage.kpiAll"));
     setText('[data-fulfillment-kpi-note="all"]', translate("fulfillmentPage.kpiAllNote"));
     setText('[data-fulfillment-kpi-label="fastTrack"]', translate("fulfillmentPage.kpiFastTrack"));
@@ -4937,6 +4944,7 @@
     const statusSelect = qs("#fulfillment-status-filter");
     const resetButton = qs("#fulfillment-reset");
     const refreshButton = qs("[data-fulfillment-refresh]");
+    const exportButton = qs("[data-fulfillment-export]");
     const tbody = qs("[data-fulfillment-body]");
     const paginationContainer = qs("[data-fulfillment-pagination]");
     const tabs = qsa("[data-fulfillment-mode]");
@@ -4950,6 +4958,10 @@
     const headingTraveler = qs('[data-fulfillment-heading="traveler"]');
     const headingStatus = qs('[data-fulfillment-heading="status"]');
     const headingAction = qs('[data-fulfillment-heading="action"]');
+
+    if (exportButton) {
+      exportButton.classList.toggle("hidden", !hasPermission("orders.export"));
+    }
 
     if (keywordInput) {
       keywordInput.placeholder = translate("fulfillmentPage.filterKeywordPlaceholder");
@@ -5306,6 +5318,52 @@
       renderRows(filteredOrders);
     }
 
+    function getFulfillmentExportServiceType() {
+      return currentMode === "fast_track" || currentMode === "visa" ? currentMode : "all";
+    }
+
+    function buildFulfillmentExportParams() {
+      const params = new URLSearchParams();
+      const serviceType = getFulfillmentExportServiceType();
+      const keyword = (keywordInput?.value || "").trim();
+      const platform = platformSelect?.value || "";
+      const status = statusSelect?.value || "";
+      const dateFrom = flightDateFromInput?.value || "";
+      const dateTo = flightDateToInput?.value || "";
+
+      params.set("scope", serviceType);
+      if (keyword) params.set("keyword", keyword);
+      if (platform) params.set("source_platform", platform);
+      if (status) params.set("fulfillment_status", status);
+      if (dateFrom) params.set("fulfillment_date_from", dateFrom);
+      if (dateTo) params.set("fulfillment_date_to", dateTo);
+      return params;
+    }
+
+    async function exportFulfillmentOrders() {
+      const token = getAuthToken();
+      const params = buildFulfillmentExportParams();
+      const response = await fetch(`${API_BASE}/orders/fulfillment-export?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        alert(formatRequestError(createRequestError(data.detail, response.status, data.request_id), translate("common.requestFailed")));
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const serviceType = getFulfillmentExportServiceType();
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      anchor.href = url;
+      anchor.download = `${translate("fulfillmentPage.exportFileName")}-${serviceType}-${dateStamp}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    }
+
     async function loadFulfillmentOrders() {
       const allOrders = await getOrdersSnapshot(500);
       orders = allOrders
@@ -5341,6 +5399,7 @@
       };
     }
     if (refreshButton) refreshButton.onclick = async () => { await loadFulfillmentOrders(); };
+    if (exportButton) exportButton.onclick = async () => { await exportFulfillmentOrders(); };
     if (tbody) {
       tbody.onclick = (event) => {
         const actionButton = event.target.closest("[data-fulfillment-view]");
@@ -5366,9 +5425,13 @@ async function hydrateOrderStats() {
     const changePlatformSelect = qs("#order-change-platform-filter");
     const resetFiltersButton = qs("[data-order-change-reset]");
     const trendChartElement = qs("#order-trend-chart");
-    let currentStatsPayload = null;
+    const exportButton = qs("[data-stats-export]");
     let lastStatsRequestId = 0;
     let orderTrendChart = null;
+
+    if (exportButton) {
+      exportButton.classList.toggle("hidden", !hasPermission("orders.export"));
+    }
 
     function setStatsText(ref, value) {
       setText(ref, value);
@@ -5391,9 +5454,20 @@ async function hydrateOrderStats() {
       return `${year}-${month}-${day}`;
     }
 
+    function getDefaultOrderStatsBookedRange() {
+      const endDate = new Date();
+      const startDate = new Date(endDate);
+      startDate.setDate(endDate.getDate() - 29);
+      return {
+        from: formatDateInputValue(startDate),
+        to: formatDateInputValue(endDate),
+      };
+    }
+
     function resetOrderStatsDateRange() {
-      if (bookedDateFromInput) bookedDateFromInput.value = "";
-      if (bookedDateToInput) bookedDateToInput.value = "";
+      const defaultBookedRange = getDefaultOrderStatsBookedRange();
+      if (bookedDateFromInput) bookedDateFromInput.value = defaultBookedRange.from;
+      if (bookedDateToInput) bookedDateToInput.value = defaultBookedRange.to;
       if (travelDateFromInput) travelDateFromInput.value = "";
       if (travelDateToInput) travelDateToInput.value = "";
     }
@@ -5663,15 +5737,22 @@ async function hydrateOrderStats() {
       }
     }
 
-    async function loadStats() {
+    function buildOrderStatsParams({ includeDays = true } = {}) {
       const params = new URLSearchParams();
-      params.set("days", "30");
+      if (includeDays) params.set("days", "30");
       if (changeTypeSelect?.value) params.set("change_type", changeTypeSelect.value);
-      if (changePlatformSelect?.value) params.set("change_source_platform", changePlatformSelect.value);
+      if (changePlatformSelect?.value) {
+        params.set(includeDays ? "change_source_platform" : "source_platform", changePlatformSelect.value);
+      }
       if (bookedDateFromInput?.value) params.set("booked_date_from", bookedDateFromInput.value);
       if (bookedDateToInput?.value) params.set("booked_date_to", bookedDateToInput.value);
       if (travelDateFromInput?.value) params.set("travel_date_from", travelDateFromInput.value);
       if (travelDateToInput?.value) params.set("travel_date_to", travelDateToInput.value);
+      return params;
+    }
+
+    async function loadStats() {
+      const params = buildOrderStatsParams();
 
       const requestId = ++lastStatsRequestId;
       const [overview, accounts] = await Promise.all([
@@ -5682,11 +5763,34 @@ async function hydrateOrderStats() {
         return;
       }
 
-      currentStatsPayload = overview;
       applyStatsTranslations(accounts);
       renderKpis(overview.kpis);
       renderTrend(overview.order_trend);
       renderOrderChanges(overview.recent_order_changes);
+    }
+
+    async function exportOrderStatsOrders() {
+      const params = buildOrderStatsParams({ includeDays: false });
+      params.set("export_format", "xlsx");
+      const token = getAuthToken();
+      const response = await fetch(`${API_BASE}/orders/export?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        alert(formatRequestError(createRequestError(data.detail, response.status, data.request_id), translate("common.requestFailed")));
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      anchor.href = url;
+      anchor.download = `order-stats-orders-${dateStamp}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
     }
 
     if (bookedDateFromInput && !bookedDateFromInput.dataset.bound) {
@@ -5730,36 +5834,9 @@ async function hydrateOrderStats() {
         }
       });
     }
-    const exportButton = qs("[data-stats-export]");
     if (exportButton && !exportButton.dataset.bound) {
       exportButton.dataset.bound = "true";
-      exportButton.addEventListener("click", () => {
-        if (!currentStatsPayload) return;
-        const rows = [
-          ["metric", "value", "note"],
-          ...currentStatsPayload.kpis.map((item) => [item.label, item.value, item.note]),
-          [],
-          ["recent_order_changes"],
-          ["created_at", "change_type", "platform_order_id", "source_platform", "change_summary"],
-          ...currentStatsPayload.recent_order_changes.map((item) => [
-            item.created_at,
-            item.change_type,
-            item.platform_order_id,
-            item.source_platform,
-            item.change_summary || "",
-          ]),
-        ];
-        const csv = rows.map((row) => row.map((cell) => escapeCsvValue(cell)).join(",")).join("\r\n");
-        const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = `order-sync-stats-${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        URL.revokeObjectURL(url);
-      });
+      exportButton.addEventListener("click", () => { exportOrderStatsOrders().catch(console.error); });
     }
 
     resetOrderStatsDateRange();

@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 from typing import Any
 
-from sqlalchemy import and_, delete, desc, or_, select
+from sqlalchemy import and_, delete, desc, exists, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -58,6 +58,43 @@ IMPORT_METHOD_MANUAL_UPLOAD = "manual_upload"
 IMPORT_METHOD_MANUAL_SCAN = "manual_scan"
 IMPORT_METHOD_SCHEDULED_SCAN = "scheduled_scan"
 IMPORT_METHOD_DIRECTORY_SCAN = "directory_scan"
+FULFILLMENT_FAST_TRACK_KEYWORDS = (
+    "vip",
+    "通关",
+    "通關",
+    "快速通关",
+    "快速通關",
+    "优先通关",
+    "優先通關",
+    "優速通",
+    "优速通",
+    "机场",
+    "機場",
+    "閫氬叧",
+    "閫氶棞",
+    "蹇€熼€氬叧",
+    "蹇€熼€氶棞",
+    "浼樺厛閫氬叧",
+    "鍎厛閫氶棞",
+    "浼橀€熼€",
+    "鍎€熼€",
+    "鏈哄満",
+    "姗熷牬",
+    "fast",
+    "clearance",
+)
+FULFILLMENT_VISA_KEYWORDS = (
+    "visa",
+    "签证",
+    "簽證",
+    "电子签",
+    "電子簽",
+    "绛捐瘉",
+    "绨借瓑",
+    "鐢靛瓙绛",
+    "闆诲瓙绨",
+    "e-visa",
+)
 IMPORT_METHODS = {
     IMPORT_METHOD_MANUAL_UPLOAD,
     IMPORT_METHOD_MANUAL_SCAN,
@@ -412,11 +449,17 @@ def list_orders(
     platform_account_id: int | None = None,
     source_platform: str | None = None,
     status: str | None = None,
+    change_type: str | None = None,
+    fulfillment_status: str | None = None,
     keyword: str | None = None,
     booked_date_from: date | None = None,
     booked_date_to: date | None = None,
     travel_date_from: date | None = None,
     travel_date_to: date | None = None,
+    fulfillment_service_type: str | None = None,
+    fulfillment_only: bool = False,
+    fulfillment_date_from: date | None = None,
+    fulfillment_date_to: date | None = None,
 ) -> list[Order]:
     stmt = select(Order).options(
         selectinload(Order.travelers),
@@ -437,6 +480,27 @@ def list_orders(
 
     if status:
         stmt = stmt.where(Order.status.ilike(status.strip()))
+
+    if change_type:
+        normalized_change_type = change_type.strip().lower()
+        if normalized_change_type:
+            stmt = stmt.where(
+                exists()
+                .where(OrderChangeLog.order_id == Order.id)
+                .where(OrderChangeLog.change_type == normalized_change_type)
+            )
+
+    if fulfillment_status:
+        normalized_status = fulfillment_status.strip()
+        stmt = stmt.where(
+            or_(
+                Order.fulfillment_status.ilike(normalized_status),
+                Order.status.ilike(normalized_status),
+                exists()
+                .where(OrderFulfillment.order_id == Order.id)
+                .where(OrderFulfillment.status.ilike(normalized_status)),
+            )
+        )
 
     if keyword:
         search = f"%{keyword.strip()}%"
@@ -461,6 +525,26 @@ def list_orders(
                 Order.source_file_name.ilike(search),
                 Order.status.ilike(search),
                 Order.remarks.ilike(search),
+                exists()
+                .where(OrderTraveler.order_id == Order.id)
+                .where(
+                    or_(
+                        OrderTraveler.full_name.ilike(search),
+                        OrderTraveler.passport_name.ilike(search),
+                        OrderTraveler.nationality.ilike(search),
+                        OrderTraveler.phone.ilike(search),
+                        OrderTraveler.email.ilike(search),
+                    )
+                ),
+                exists()
+                .where(OrderFlight.order_id == Order.id)
+                .where(
+                    or_(
+                        OrderFlight.flight_number.ilike(search),
+                        OrderFlight.airport_code.ilike(search),
+                        OrderFlight.airport_name.ilike(search),
+                    )
+                ),
             )
         )
 
@@ -476,8 +560,97 @@ def list_orders(
     if travel_date_to:
         stmt = stmt.where(Order.travel_date <= travel_date_to)
 
+    normalized_fulfillment_service_type = normalize_fulfillment_service_type(fulfillment_service_type)
+    if normalized_fulfillment_service_type:
+        stmt = stmt.where(build_fulfillment_service_filter(normalized_fulfillment_service_type))
+    elif fulfillment_only:
+        stmt = stmt.where(build_fulfillment_candidate_filter())
+
+    if fulfillment_date_from or fulfillment_date_to:
+        stmt = stmt.where(build_fulfillment_date_filter(fulfillment_date_from, fulfillment_date_to))
+
     stmt = stmt.order_by(desc(Order.updated_at)).limit(limit)
     return list(db.scalars(stmt))
+
+
+def normalize_fulfillment_service_type(value: str | None) -> str | None:
+    if not value:
+        return None
+    normalized = value.strip().lower().replace("-", "_")
+    return normalized if normalized in {"fast_track", "visa", "other"} else None
+
+
+def build_fulfillment_service_filter(service_type: str):
+    visa_filter = build_fulfillment_keyword_filter(FULFILLMENT_VISA_KEYWORDS, include_visa_option=True)
+    fast_track_filter = build_fulfillment_keyword_filter(FULFILLMENT_FAST_TRACK_KEYWORDS)
+    if service_type == "visa":
+        return visa_filter
+    if service_type == "fast_track":
+        return and_(fast_track_filter, ~visa_filter)
+    return and_(~visa_filter, ~fast_track_filter)
+
+
+def build_fulfillment_candidate_filter():
+    return or_(
+        build_fulfillment_service_filter("visa"),
+        build_fulfillment_service_filter("fast_track"),
+        Order.service_type.is_not(None),
+        Order.visa_option.is_not(None),
+        Order.service_direction.is_not(None),
+        Order.airport_code.is_not(None),
+        Order.airport_name.is_not(None),
+        Order.flight_number.is_not(None),
+        Order.fulfillment_status.is_not(None),
+        exists().where(OrderFlight.order_id == Order.id),
+        exists().where(OrderTraveler.order_id == Order.id),
+        exists().where(OrderFulfillment.order_id == Order.id),
+    )
+
+
+def build_fulfillment_keyword_filter(keywords: tuple[str, ...], *, include_visa_option: bool = False):
+    conditions = [
+        and_(column.is_not(None), column.ilike(f"%{keyword}%"))
+        for column in (Order.service_type, Order.product_name)
+        for keyword in keywords
+    ]
+    if include_visa_option:
+        conditions.append(Order.visa_option.is_not(None))
+        conditions.extend(
+            and_(Order.visa_option.is_not(None), Order.visa_option.ilike(f"%{keyword}%"))
+            for keyword in keywords
+        )
+    return or_(*conditions)
+
+
+def build_fulfillment_date_filter(date_from: date | None, date_to: date | None):
+    if date_from and date_to and date_from > date_to:
+        date_from, date_to = date_to, date_from
+
+    date_columns = [
+        Order.arrival_date,
+        Order.departure_date,
+        Order.travel_date,
+    ]
+    date_conditions = []
+    for column in date_columns:
+        column_conditions = []
+        if date_from:
+            column_conditions.append(column >= date_from)
+        if date_to:
+            column_conditions.append(column <= date_to)
+        date_conditions.append(and_(*column_conditions))
+
+    flight_date_conditions = []
+    if date_from:
+        flight_date_conditions.append(OrderFlight.flight_date >= date_from)
+    if date_to:
+        flight_date_conditions.append(OrderFlight.flight_date <= date_to)
+    date_conditions.append(
+        exists()
+        .where(OrderFlight.order_id == Order.id)
+        .where(and_(*flight_date_conditions))
+    )
+    return or_(*date_conditions)
 
 
 def list_batches(db: Session, limit: int = 100, platform_account_id: int | None = None) -> list[ImportBatch]:

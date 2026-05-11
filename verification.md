@@ -229,3 +229,165 @@ python -m compileall backend/app/services/sync_service.py backend/app/models/imp
 ## 结论
 
 重复判断现在不再只看最终保存文件名，而是同时考虑原始上传/扫描文件名、最终保存文件名、文件指纹，以及旧时间戳文件名可推导出的原始文件名。用户多次手动上传同一份文件时，会按预期提示“文件已处理过”，不会继续生成多条时间戳历史记录。
+
+---
+
+# 2026-05-10 履约中心通关/签证导出验证
+
+- 执行者：Codex
+- 范围：履约中心按通关服务、签证服务导出 CSV；后端订单导出接口新增履约服务类型、履约状态、履约日期与履约候选过滤。
+
+## 执行结果
+
+| 验证项 | 结果 |
+| --- | --- |
+| Python 语法检查 | 通过 |
+| 后端导出与履约结构化定向测试 | 4 passed |
+| 前端生产构建 | 通过 |
+| 浏览器页面检查 | 通过，履约中心标题右侧显示“导出 CSV”和“刷新”按钮 |
+
+执行命令：
+```powershell
+python -m py_compile backend\app\services\sync_service.py backend\app\api\routes.py
+python -m pytest backend\tests\test_sync_flow.py::test_orders_export_respects_current_filters backend\tests\test_sync_flow.py::test_order_timeline_unifies_order_changes_email_events_and_fulfillment backend\tests\test_sync_flow.py::test_klook_sync_persists_structured_flight_and_contact_fields backend\tests\test_sync_flow.py::test_rezio_sync_persists_travelers_flights_and_fulfillment_fields -q
+cd frontend; npm run build
+```
+
+## 结论
+
+履约中心现在可以从当前视图导出 CSV：通关服务视图导出 `fast_track`，签证服务视图导出 `visa`，全部视图导出履约候选订单。导出会沿用当前关键词、平台、履约状态和履约日期筛选条件。
+
+---
+
+# 2026-05-11 订单统计完整订单 CSV 导出验证
+
+- 执行者：Codex
+- 范围：订单统计页 CSV 导出结构优化。
+
+## 执行结果
+
+| 验证项 | 结果 |
+| --- | --- |
+| 统计页筛选参数复用到订单导出 | 通过 |
+| `change_type` 按订单变更类型筛选订单明细 | 通过 |
+| CSV 不再导出变更历史结构 | 通过 |
+| 完整订单字段表头存在 | 通过 |
+| 后端全量测试 | 52 passed |
+| 前端构建与静态脚本语法检查 | 通过 |
+
+执行命令：
+
+```powershell
+cd E:\project\travel_in_tw\backend
+python -m pytest tests/test_sync_flow.py -k "order_stats or orders_export"
+python -m pytest
+
+cd E:\project\travel_in_tw\frontend
+npm run build
+node --check public/stitch/app.js
+```
+
+## 结论
+
+订单统计页导出的 CSV 已改为完整订单明细：一行一笔订单，沿用当前预订日期、出行日期、平台和变更类型筛选条件。导出文件不再包含 `recent_order_changes`、`created_at/change_type/change_summary` 这类变更历史分段。
+
+---
+
+# 2026-05-11 订单统计 XLSX 数据导出验证
+
+- 执行者：Codex
+- 范围：订单统计页面导出按钮与文件格式调整。
+
+## 执行结果
+
+| 验证项 | 结果 |
+| --- | --- |
+| 按 `export_format=xlsx` 返回 XLSX | 通过 |
+| XLSX 工作表名称、表头和订单行可读取 | 通过 |
+| 统计页按钮文案改为导出数据 | 通过 |
+| 统计页下载文件后缀改为 `.xlsx` | 通过 |
+| 后端全量测试 | 52 passed |
+| 前端构建与静态脚本语法检查 | 通过 |
+
+执行命令：
+
+```powershell
+cd E:\project\travel_in_tw\backend
+python -m py_compile app/services/order_export_service.py app/api/routes.py
+python -m pytest tests/test_sync_flow.py -k "orders_export or order_stats"
+python -m pytest
+
+cd E:\project\travel_in_tw\frontend
+npm run build
+node --check public/stitch/app.js
+```
+
+## 结论
+
+订单统计页按钮已从“导出 CSV”改为“导出数据”，点击后导出 XLSX 工作簿。订单中心、履约中心等未指定 `export_format=xlsx` 的场景仍保持原 CSV 行为。
+
+---
+
+# 2026-05-11 履约中心 XLSX 导出验证
+
+- 执行者：Codex
+- 范围：将履约中心“导出 CSV”改为“导出数据”，并将履约导出从 CSV 改为 XLSX。
+
+## 执行结果
+
+| 验证项 | 结果 |
+| --- | --- |
+| 全部视图导出 | 通过，XLSX 包含“通关服务”和“签证服务”两张工作表 |
+| 通关服务视图导出 | 通过，XLSX 仅包含“通关服务”一张工作表 |
+| 签证服务视图导出 | 通过，XLSX 仅包含“签证服务”一张工作表 |
+| Python 语法检查 | 通过 |
+| 后端定向测试 | 4 passed |
+| 前端生产构建 | 通过 |
+| 浏览器按钮文案检查 | 通过，履约中心按钮显示“导出数据” |
+
+执行命令：
+```powershell
+python -m py_compile backend\app\services\order_export_service.py backend\app\api\routes.py backend\app\services\sync_service.py
+python -m pytest backend\tests\test_sync_flow.py::test_orders_export_respects_current_filters backend\tests\test_sync_flow.py::test_order_timeline_unifies_order_changes_email_events_and_fulfillment backend\tests\test_sync_flow.py::test_klook_sync_persists_structured_flight_and_contact_fields backend\tests\test_sync_flow.py::test_rezio_sync_persists_travelers_flights_and_fulfillment_fields -q
+cd frontend; npm run build
+```
+
+## 结论
+
+履约中心导出已改为 XLSX 文件。导出范围按履约服务视图决定：全部视图同时导出通关服务和签证服务，并分别放入两个工作表；通关服务或签证服务视图只导出对应单一工作表。
+
+---
+
+# 2026-05-11 订单统计默认订购时间验证
+
+- 执行者：Codex
+- 范围：订单统计页面默认筛选条件与订单数据导出范围一致性。
+
+## 执行结果
+
+| 验证项 | 结果 |
+| --- | --- |
+| 页面首次进入默认订购时间 | 通过，开始日期为 `2026-04-12`，结束日期为 `2026-05-11` |
+| 点击重置后的订购时间 | 通过，恢复为 `2026-04-12` 至 `2026-05-11` |
+| 出行时间默认值 | 通过，保持为空 |
+| 前端静态脚本语法检查 | 通过 |
+| 前端生产构建 | 通过 |
+| Diff 空白检查 | 通过 |
+
+执行命令：
+```powershell
+node --check frontend/public/stitch/app.js
+cd frontend; npm run build
+git diff --check
+```
+
+浏览器验证：
+```text
+http://127.0.0.1:5173/stitch/order-stats.html
+登录账号：admin / admin123456
+默认订购时间：2026-04-12 至 2026-05-11
+```
+
+## 结论
+
+订单统计页现在默认带订单订购时间筛选，范围为最近 30 天。导出订单数据会复用当前页面表单中的订购时间；如果用户手动清空默认日期，则导出不再带订购时间范围，可用于导出全部订单数据。

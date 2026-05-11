@@ -143,10 +143,16 @@
         <h2 class="mb-2 text-4xl font-extrabold tracking-tight text-primary" data-fulfillment-title>Fulfillment Center</h2>
         <p class="text-sm text-slate-500" data-fulfillment-subtitle>Track visa and fast-track orders, verify traveler information, and review execution status.</p>
       </div>
-      <button class="flex items-center gap-2 rounded-md bg-gradient-to-r from-primary to-primary-container px-6 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20" data-fulfillment-refresh>
-        <span class="material-symbols-outlined text-sm">refresh</span>
-        <span data-fulfillment-refresh-label>Refresh</span>
-      </button>
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        <button class="flex items-center gap-2 rounded-md border border-outline-variant/20 bg-surface-container-lowest px-5 py-2 text-sm font-semibold text-on-surface shadow-sm transition-colors hover:bg-surface-container-high" data-fulfillment-export>
+          <span class="material-symbols-outlined text-sm">file_download</span>
+          <span data-fulfillment-export-label>Export Data</span>
+        </button>
+        <button class="flex items-center gap-2 rounded-md bg-gradient-to-r from-primary to-primary-container px-6 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20" data-fulfillment-refresh>
+          <span class="material-symbols-outlined text-sm">refresh</span>
+          <span data-fulfillment-refresh-label>Refresh</span>
+        </button>
+      </div>
     </section>
 
     <section class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" data-fulfillment-kpi-grid>

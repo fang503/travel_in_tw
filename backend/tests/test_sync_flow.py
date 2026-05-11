@@ -1,11 +1,14 @@
 from pathlib import Path
+import csv
 import hashlib
 import logging
 import shutil
 import tempfile
 from datetime import datetime
+from io import BytesIO, StringIO
 
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 from sqlalchemy import create_engine, inspect, select, text
 
 from app.services.ai_import_preprocess_service import AIPreprocessDecision, AISheetDecision
@@ -1212,6 +1215,91 @@ def test_orders_export_respects_current_filters(
     assert "text/csv" in export_resp.headers["content-type"]
     assert "26KKTEST001" in export_resp.text
     assert "26KKTEST002" not in export_resp.text
+    assert "recent_order_changes" not in export_resp.text
+    assert "change_summary" not in export_resp.text
+    export_rows = list(csv.DictReader(StringIO(export_resp.text.lstrip("\ufeff"))))
+    assert export_rows
+    assert export_rows[0]["平台订单号"] == "26KKTEST001"
+    assert "渠道订单号" in export_rows[0]
+    assert "购物车ID" in export_rows[0]
+    assert "旅客姓名列表" in export_rows[0]
+    assert "航班列表" in export_rows[0]
+    assert "更新时间" in export_rows[0]
+
+    created_export_resp = client.get(
+        "/api/orders/export",
+        params={"platform_account_id": account_id, "change_type": "created"},
+        headers=auth_headers,
+    )
+    assert created_export_resp.status_code == 200
+    assert "26KKTEST001" in created_export_resp.text
+    assert "created_at" not in created_export_resp.text
+    assert "change_summary" not in created_export_resp.text
+
+    xlsx_export_resp = client.get(
+        "/api/orders/export",
+        params={"platform_account_id": account_id, "keyword": "26KKTEST001", "export_format": "xlsx"},
+        headers=auth_headers,
+    )
+    assert xlsx_export_resp.status_code == 200
+    assert "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" in xlsx_export_resp.headers["content-type"]
+    workbook = load_workbook(BytesIO(xlsx_export_resp.content), data_only=True)
+    worksheet = workbook.active
+    headers = [cell.value for cell in worksheet[1]]
+    assert worksheet.title == "订单数据"
+    assert headers[:5] == ["平台订单号", "供应商订单号", "渠道订单号", "购物车ID", "平台"]
+    assert "旅客姓名列表" in headers
+    assert worksheet["A2"].value == "26KKTEST001"
+
+    visa_export_resp = client.get(
+        "/api/orders/export",
+        params={"platform_account_id": account_id, "fulfillment_service_type": "visa"},
+        headers=auth_headers,
+    )
+    assert visa_export_resp.status_code == 200
+    assert "26KKTEST001" in visa_export_resp.text
+    assert "26KKTEST002" not in visa_export_resp.text
+
+    fast_track_export_resp = client.get(
+        "/api/orders/export",
+        params={"platform_account_id": account_id, "fulfillment_service_type": "fast_track"},
+        headers=auth_headers,
+    )
+    assert fast_track_export_resp.status_code == 200
+    assert "26KKTEST001" not in fast_track_export_resp.text
+    assert "26KKTEST002" in fast_track_export_resp.text
+
+    fulfillment_all_resp = client.get(
+        "/api/orders/fulfillment-export",
+        params={"platform_account_id": account_id, "scope": "all"},
+        headers=auth_headers,
+    )
+    assert fulfillment_all_resp.status_code == 200
+    assert "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" in fulfillment_all_resp.headers["content-type"]
+    fulfillment_all_workbook = load_workbook(BytesIO(fulfillment_all_resp.content), data_only=True)
+    assert fulfillment_all_workbook.sheetnames == ["通关服务", "签证服务"]
+    assert fulfillment_all_workbook["通关服务"]["A2"].value == "26KKTEST002"
+    assert fulfillment_all_workbook["签证服务"]["A2"].value == "26KKTEST001"
+
+    fulfillment_fast_track_resp = client.get(
+        "/api/orders/fulfillment-export",
+        params={"platform_account_id": account_id, "scope": "fast_track"},
+        headers=auth_headers,
+    )
+    assert fulfillment_fast_track_resp.status_code == 200
+    fast_track_workbook = load_workbook(BytesIO(fulfillment_fast_track_resp.content), data_only=True)
+    assert fast_track_workbook.sheetnames == ["通关服务"]
+    assert fast_track_workbook["通关服务"]["A2"].value == "26KKTEST002"
+
+    fulfillment_visa_resp = client.get(
+        "/api/orders/fulfillment-export",
+        params={"platform_account_id": account_id, "scope": "visa"},
+        headers=auth_headers,
+    )
+    assert fulfillment_visa_resp.status_code == 200
+    visa_workbook = load_workbook(BytesIO(fulfillment_visa_resp.content), data_only=True)
+    assert visa_workbook.sheetnames == ["签证服务"]
+    assert visa_workbook["签证服务"]["A2"].value == "26KKTEST001"
 
 
 def test_scheduled_email_tick_parses_matches_and_applies_common_order_change(
