@@ -53,6 +53,7 @@ from app.services.ai_preprocess_settings_service import (
     delete_ai_model_option,
     get_or_create_ai_preprocess_setting,
     list_ai_model_options,
+    serialize_ai_preprocess_setting,
     update_ai_model_option,
     update_ai_preprocess_setting,
 )
@@ -204,7 +205,8 @@ def get_ai_preprocess_settings(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
 ) -> AiPreprocessSettingRead:
-    return get_or_create_ai_preprocess_setting(db)
+    setting = get_or_create_ai_preprocess_setting(db)
+    return serialize_ai_preprocess_setting(setting, db)
 
 
 @protected_router.put("/ai-preprocess-settings", response_model=AiPreprocessSettingRead)
@@ -214,7 +216,8 @@ def put_ai_preprocess_settings(
     _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
 ) -> AiPreprocessSettingRead:
     try:
-        return update_ai_preprocess_setting(db, payload.model_dump())
+        setting = update_ai_preprocess_setting(db, payload.model_dump())
+        return serialize_ai_preprocess_setting(setting, db)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

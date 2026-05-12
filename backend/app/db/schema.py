@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Date, DateTime, Integer, String, Text, inspect, text
+from sqlalchemy import Boolean, Column, Date, DateTime, Integer, MetaData, String, Table, Text, UniqueConstraint, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.schema import CreateColumn
 
@@ -61,6 +61,24 @@ IMPORT_FILE_ANALYSIS_COMPAT_COLUMNS = [
     Column("import_method", String(32), nullable=True),
     Column("original_file_name", String(255), nullable=True),
 ]
+
+AI_PREPROCESS_SETTING_COMPAT_COLUMNS = [
+    Column("order_enabled", Boolean, nullable=True),
+    Column("email_enabled", Boolean, nullable=True),
+]
+
+AI_PROVIDER_CONFIGS_TABLE = Table(
+    "ai_provider_configs",
+    MetaData(),
+    Column("id", Integer, primary_key=True),
+    Column("provider", String(32), nullable=False, index=True),
+    Column("api_key", Text, nullable=True),
+    Column("base_url", Text, nullable=True),
+    Column("timeout_seconds", Integer, nullable=False, default=300),
+    Column("created_at", DateTime, nullable=True),
+    Column("updated_at", DateTime, nullable=True),
+    UniqueConstraint("provider", name="uq_ai_provider_configs_provider"),
+)
 
 LEGACY_IMPORT_BATCH_PATH_KEY_NAME = "uq_import_batch_account_file_path"
 IMPORT_BATCH_FINGERPRINT_KEY_NAME = "uq_import_batch_account_file_path_fingerprint"
@@ -242,6 +260,64 @@ def ensure_compatible_schema(engine: Engine) -> None:
                     """
                 )
             )
+
+        if "ai_preprocess_settings" in table_names:
+            ai_setting_columns = {column["name"] for column in inspector.get_columns("ai_preprocess_settings")}
+            for column in AI_PREPROCESS_SETTING_COMPAT_COLUMNS:
+                if column.name in ai_setting_columns:
+                    continue
+                ddl = str(CreateColumn(column).compile(dialect=engine.dialect))
+                conn.execute(text(f"ALTER TABLE ai_preprocess_settings ADD COLUMN {ddl}"))
+            conn.execute(
+                text(
+                    """
+                    UPDATE ai_preprocess_settings
+                    SET order_enabled = enabled
+                    WHERE order_enabled IS NULL
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    UPDATE ai_preprocess_settings
+                    SET email_enabled = enabled
+                    WHERE email_enabled IS NULL
+                    """
+                )
+            )
+            AI_PROVIDER_CONFIGS_TABLE.create(bind=conn, checkfirst=True)
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO ai_provider_configs (
+                        provider,
+                        api_key,
+                        base_url,
+                        timeout_seconds,
+                        created_at,
+                        updated_at
+                    )
+                    SELECT
+                        LOWER(TRIM(provider)),
+                        api_key,
+                        base_url,
+                        COALESCE(timeout_seconds, 300),
+                        created_at,
+                        updated_at
+                    FROM ai_preprocess_settings
+                    WHERE provider IS NOT NULL
+                      AND TRIM(provider) != ''
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM ai_provider_configs
+                          WHERE ai_provider_configs.provider = LOWER(TRIM(ai_preprocess_settings.provider))
+                      )
+                    """
+                )
+            )
+
+        AI_PROVIDER_CONFIGS_TABLE.create(bind=conn, checkfirst=True)
 
         if "users" in table_names:
             user_columns = {column["name"] for column in inspector.get_columns("users")}

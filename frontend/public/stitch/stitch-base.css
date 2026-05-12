@@ -193,6 +193,32 @@ header .relative > .material-symbols-outlined {
   pointer-events: none !important;
 }
 
+.stitch-header-search {
+  width: min(100%, 36rem) !important;
+  max-width: 36rem !important;
+  min-width: 0 !important;
+  flex: 0 1 36rem !important;
+}
+
+.stitch-header-search input {
+  min-height: 2.5rem !important;
+  border-radius: 0.5rem !important;
+}
+
+.stitch-header-controls {
+  margin-left: auto !important;
+  flex: 0 0 auto !important;
+  justify-content: flex-end !important;
+}
+
+#stitch-language-switcher {
+  flex: 0 0 auto !important;
+}
+
+#stitch-language-switcher select {
+  min-width: 7.5rem !important;
+}
+
 .stitch-ui-field-inline {
   width: auto !important;
   min-width: 7.25rem !important;
@@ -1872,4 +1898,329 @@ header .relative > .material-symbols-outlined {
   border-radius: 0.375rem !important;
   text-transform: none !important;
   letter-spacing: 0 !important;
+}
+
+.stitch-auth-controls {
+  position: relative !important;
+  margin-top: auto !important;
+  padding: 1rem 1rem 0 !important;
+  border-top: 1px solid rgba(203, 213, 225, 0.5) !important;
+  flex: 0 0 auto !important;
+}
+
+.stitch-auth-main {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.75rem !important;
+  min-width: 0 !important;
+}
+
+.stitch-auth-copy {
+  display: flex !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  gap: 0.125rem !important;
+}
+
+.stitch-auth-user {
+  position: relative !important;
+  display: block !important;
+  max-width: 100% !important;
+  min-height: auto !important;
+  overflow: hidden !important;
+  color: #0f172a !important;
+  cursor: help !important;
+  font-family: var(--stitch-font-headline) !important;
+  font-size: 0.875rem !important;
+  font-weight: 800 !important;
+  line-height: 1.25rem !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.stitch-auth-user::after {
+  content: attr(data-tooltip) !important;
+  position: absolute !important;
+  bottom: calc(100% + 0.45rem) !important;
+  left: 0 !important;
+  z-index: 60 !important;
+  max-width: 12rem !important;
+  transform: translateY(0.25rem) !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  border-radius: 0.5rem !important;
+  background: rgba(15, 23, 42, 0.94) !important;
+  color: #ffffff !important;
+  padding: 0.35rem 0.55rem !important;
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  line-height: 1rem !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  text-align: center !important;
+  transition: opacity 0.16s ease, transform 0.16s ease !important;
+  white-space: nowrap !important;
+}
+
+.stitch-auth-user:hover::after,
+.stitch-auth-user:focus-visible::after {
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+}
+
+.stitch-auth-role {
+  display: block !important;
+  overflow: hidden !important;
+  color: #64748b !important;
+  font-family: var(--stitch-font-headline) !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  line-height: 1rem !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.stitch-auth-logout {
+  flex: 0 0 auto !important;
+  min-height: 2rem !important;
+  border: 1px solid rgba(115, 119, 131, 0.2) !important;
+  border-radius: 0.5rem !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  color: #334155 !important;
+  padding: 0.375rem 0.625rem !important;
+  font-family: var(--stitch-font-headline) !important;
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  line-height: 1rem !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+.stitch-auth-logout:hover,
+.stitch-auth-logout:focus-visible {
+  border-color: rgba(0, 74, 153, 0.28) !important;
+  background: rgba(226, 232, 240, 0.7) !important;
+  color: #004A99 !important;
+  outline: none !important;
+}
+
+.dark .stitch-auth-user {
+  color: #f8fafc !important;
+}
+
+.dark .stitch-auth-role {
+  color: #94a3b8 !important;
+}
+
+.dark .stitch-auth-controls {
+  border-top-color: rgba(51, 65, 85, 0.72) !important;
+}
+
+.dark .stitch-auth-logout {
+  border-color: rgba(71, 85, 105, 0.58) !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+  color: #cbd5e1 !important;
+}
+
+.stitch-settings-account-grid {
+  align-items: stretch !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)) !important;
+}
+
+.stitch-settings-account-card {
+  min-width: 0 !important;
+  overflow: visible !important;
+}
+
+.stitch-settings-account-card-header {
+  flex-wrap: wrap !important;
+}
+
+.stitch-settings-account-card-header > :first-child {
+  min-width: min(100%, 9rem) !important;
+}
+
+.stitch-settings-account-title {
+  display: -webkit-box !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  overflow-wrap: anywhere !important;
+  text-wrap: pretty !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  line-clamp: 2 !important;
+  line-height: 1.35 !important;
+  letter-spacing: 0 !important;
+}
+
+.stitch-settings-helper-nav {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(8.5rem, 1fr)) !important;
+  gap: 0.75rem !important;
+  min-width: min(100%, 34rem) !important;
+}
+
+.stitch-settings-helper-link {
+  display: flex !important;
+  min-width: 0 !important;
+  min-height: 4rem !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  border: 1px solid rgba(115, 119, 131, 0.18) !important;
+  border-radius: 0.875rem !important;
+  background: rgba(255, 255, 255, 0.74) !important;
+  padding: 0.75rem 0.875rem !important;
+  text-decoration: none !important;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease !important;
+}
+
+.stitch-settings-helper-link:hover,
+.stitch-settings-helper-link:focus-visible {
+  border-color: rgba(0, 74, 153, 0.28) !important;
+  background: rgba(215, 226, 255, 0.34) !important;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07) !important;
+  outline: none !important;
+}
+
+.stitch-settings-helper-link-label {
+  overflow: hidden !important;
+  color: #004a99 !important;
+  font-size: 0.6875rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.2 !important;
+  text-overflow: ellipsis !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+}
+
+.stitch-settings-helper-link-caption {
+  display: block !important;
+  margin-top: 0.35rem !important;
+  overflow: hidden !important;
+  color: #191c1d !important;
+  font-size: 0.875rem !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.dark .stitch-settings-helper-link {
+  background: rgba(15, 23, 42, 0.56) !important;
+}
+
+.dark .stitch-settings-helper-link-caption {
+  color: #f8fafc !important;
+}
+
+.stitch-settings-import-chip {
+  position: relative !important;
+  display: inline-flex !important;
+  max-width: 100% !important;
+  min-height: 2rem !important;
+  align-items: center !important;
+  gap: 0.45rem !important;
+  border: 1px solid rgba(0, 74, 153, 0.18) !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, #e0f2fe 0%, #dbeafe 45%, #fef3c7 100%) !important;
+  color: #00346f !important;
+  padding: 0.375rem 0.75rem !important;
+  font: inherit !important;
+  font-size: 0.75rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.07) !important;
+  cursor: default !important;
+}
+
+.stitch-settings-import-chip.is-empty {
+  border-color: rgba(148, 163, 184, 0.32) !important;
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%) !important;
+  color: #64748b !important;
+}
+
+.stitch-settings-import-chip:hover,
+.stitch-settings-import-chip:focus-visible {
+  border-color: rgba(0, 74, 153, 0.32) !important;
+  box-shadow: var(--stitch-ui-focus-shadow), 0 14px 28px rgba(15, 23, 42, 0.12) !important;
+  outline: none !important;
+}
+
+.stitch-settings-import-chip-icon {
+  width: 1rem !important;
+  min-width: 1rem !important;
+  font-size: 1rem !important;
+  line-height: 1 !important;
+}
+
+.stitch-settings-import-chip-label {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.stitch-settings-import-chip::after {
+  content: attr(data-import-dir) !important;
+  position: absolute !important;
+  left: 0 !important;
+  bottom: calc(100% + 0.55rem) !important;
+  z-index: 90 !important;
+  display: none !important;
+  width: max-content !important;
+  max-width: min(32rem, calc(100vw - 3rem)) !important;
+  padding: 0.625rem 0.75rem !important;
+  border: 1px solid rgba(115, 119, 131, 0.22) !important;
+  border-radius: 0.75rem !important;
+  background: rgba(15, 23, 42, 0.96) !important;
+  color: #fff !important;
+  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.24) !important;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  line-height: 1.45 !important;
+  overflow-wrap: anywhere !important;
+  text-align: left !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+}
+
+.stitch-settings-import-chip::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 1.1rem !important;
+  bottom: calc(100% + 0.25rem) !important;
+  z-index: 91 !important;
+  display: none !important;
+  width: 0.65rem !important;
+  height: 0.65rem !important;
+  background: rgba(15, 23, 42, 0.96) !important;
+  transform: rotate(45deg) !important;
+}
+
+.stitch-settings-import-chip:hover::before,
+.stitch-settings-import-chip:hover::after,
+.stitch-settings-import-chip:focus-visible::before,
+.stitch-settings-import-chip:focus-visible::after {
+  display: block !important;
+}
+
+@media (max-width: 640px) {
+  .stitch-settings-helper-nav {
+    grid-template-columns: 1fr !important;
+  }
+
+  .stitch-settings-import-chip::after {
+    left: 50% !important;
+    max-width: calc(100vw - 2rem) !important;
+    transform: translateX(-50%) !important;
+  }
+
+  .stitch-settings-import-chip::before {
+    left: 50% !important;
+    transform: translateX(-50%) rotate(45deg) !important;
+  }
 }

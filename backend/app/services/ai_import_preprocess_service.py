@@ -36,7 +36,7 @@ class AIPreprocessDecision:
 
 def is_ai_preprocess_enabled(runtime_config: AIImportRuntimeConfig | None = None) -> bool:
     config = runtime_config or get_effective_ai_runtime_config()
-    return config.enabled
+    return config.order_enabled
 
 
 def get_ai_preprocess_decision(
@@ -45,7 +45,7 @@ def get_ai_preprocess_decision(
     runtime_config: AIImportRuntimeConfig | None = None,
 ) -> AIPreprocessDecision:
     config = runtime_config or get_effective_ai_runtime_config()
-    if not config.enabled:
+    if not config.order_enabled:
         raise ValueError("AI 预处理开关未启用")
     provider = normalize_ai_provider(config.provider)
     base_url = resolve_ai_base_url(provider, config.base_url)

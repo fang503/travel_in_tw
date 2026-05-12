@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import AiModelOption, AiPreprocessSetting
+from app.models import AiModelOption, AiPreprocessSetting, AiProviderConfig
 
 
 AI_PROVIDER_BASE_URLS = {
@@ -24,6 +24,8 @@ DEFAULT_AI_MODEL_OPTIONS: list[dict[str, object]] = []
 @dataclass
 class AIImportRuntimeConfig:
     enabled: bool
+    order_enabled: bool
+    email_enabled: bool
     provider: str
     model: str
     api_key: str | None
@@ -42,6 +44,8 @@ def get_or_create_ai_preprocess_setting(db: Session) -> AiPreprocessSetting:
     setting = AiPreprocessSetting(
         id=1,
         enabled=settings.ai_preprocess_enabled,
+        order_enabled=settings.ai_preprocess_enabled,
+        email_enabled=settings.ai_preprocess_enabled,
         provider=settings.ai_preprocess_provider,
         model=settings.ai_preprocess_model,
         api_key=settings.ai_preprocess_api_key,
@@ -55,20 +59,96 @@ def get_or_create_ai_preprocess_setting(db: Session) -> AiPreprocessSetting:
     return setting
 
 
+def list_ai_provider_configs(db: Session) -> dict[str, AiProviderConfig]:
+    configs = db.scalars(select(AiProviderConfig).order_by(AiProviderConfig.provider.asc())).all()
+    return {config.provider: config for config in configs}
+
+
+def ensure_ai_provider_config(
+    db: Session,
+    *,
+    provider: str,
+    api_key: str | None,
+    base_url: str | None,
+    timeout_seconds: int,
+) -> AiProviderConfig:
+    normalized_provider = normalize_ai_provider(provider)
+    config = db.scalar(select(AiProviderConfig).where(AiProviderConfig.provider == normalized_provider))
+    if config is None:
+        config = AiProviderConfig(provider=normalized_provider)
+    config.api_key = normalize_optional_string(api_key)
+    config.base_url = normalize_optional_string(base_url)
+    config.timeout_seconds = int(timeout_seconds or 300)
+    db.add(config)
+    return config
+
+
+def serialize_ai_preprocess_setting(setting: AiPreprocessSetting, db: Session) -> dict:
+    provider_configs = list_ai_provider_configs(db)
+    current_provider = normalize_ai_provider(setting.provider)
+    if current_provider not in provider_configs:
+        provider_configs[current_provider] = AiProviderConfig(
+            provider=current_provider,
+            api_key=setting.api_key,
+            base_url=setting.base_url,
+            timeout_seconds=setting.timeout_seconds,
+            created_at=setting.created_at,
+            updated_at=setting.updated_at,
+        )
+    return {
+        "id": setting.id,
+        "enabled": setting.enabled,
+        "order_enabled": setting.order_enabled,
+        "email_enabled": setting.email_enabled,
+        "provider": setting.provider,
+        "model": setting.model,
+        "api_key": setting.api_key,
+        "base_url": setting.base_url,
+        "timeout_seconds": setting.timeout_seconds,
+        "skill_path": setting.skill_path,
+        "provider_configs": {
+            provider: {
+                "provider": config.provider,
+                "api_key": config.api_key,
+                "base_url": config.base_url,
+                "timeout_seconds": config.timeout_seconds,
+                "updated_at": config.updated_at,
+            }
+            for provider, config in provider_configs.items()
+        },
+        "created_at": setting.created_at,
+        "updated_at": setting.updated_at,
+    }
+
+
 def update_ai_preprocess_setting(db: Session, payload: dict) -> AiPreprocessSetting:
     setting = get_or_create_ai_preprocess_setting(db)
-    next_enabled = bool(payload.get("enabled", setting.enabled))
+    legacy_enabled = bool(payload.get("enabled", setting.enabled))
+    raw_order_enabled = payload.get("order_enabled")
+    raw_email_enabled = payload.get("email_enabled")
+    next_order_enabled = legacy_enabled if raw_order_enabled is None else bool(raw_order_enabled)
+    next_email_enabled = legacy_enabled if raw_email_enabled is None else bool(raw_email_enabled)
+    next_enabled = next_order_enabled or next_email_enabled
     next_provider = normalize_ai_provider(payload.get("provider") or setting.provider)
     next_model = str(payload.get("model") or setting.model).strip() or "gpt-4o"
     if next_enabled and not is_ai_model_option_enabled(db, next_provider, next_model):
         raise ValueError("Selected AI model is not enabled")
     setting.enabled = next_enabled
+    setting.order_enabled = next_order_enabled
+    setting.email_enabled = next_email_enabled
     setting.provider = next_provider
     setting.model = next_model
     setting.api_key = normalize_optional_string(payload.get("api_key"))
     setting.base_url = normalize_optional_string(payload.get("base_url"))
     setting.timeout_seconds = int(payload.get("timeout_seconds") or setting.timeout_seconds)
     setting.skill_path = normalize_optional_string(payload.get("skill_path")) or settings.ai_preprocess_skill_path
+    ensure_ai_provider_config(
+        db,
+        provider=setting.provider,
+        api_key=setting.api_key,
+        base_url=setting.base_url,
+        timeout_seconds=setting.timeout_seconds,
+    )
     db.add(setting)
     db.commit()
     db.refresh(setting)
@@ -170,20 +250,25 @@ def delete_ai_model_option(db: Session, option_id: int) -> None:
 
 def disable_ai_setting_for_model(db: Session, provider: str | None, model_id: str | None) -> None:
     setting = db.get(AiPreprocessSetting, 1)
-    if setting is None or not setting.enabled:
+    if setting is None or not (setting.enabled or setting.order_enabled or setting.email_enabled):
         return
     if normalize_ai_provider(setting.provider) != normalize_ai_provider(provider):
         return
     if str(setting.model or "").strip() != str(model_id or "").strip():
         return
     setting.enabled = False
+    setting.order_enabled = False
+    setting.email_enabled = False
     db.add(setting)
 
 
 def get_effective_ai_runtime_config(db: Session | None = None) -> AIImportRuntimeConfig:
     if db is None:
+        enabled = settings.ai_preprocess_enabled
         return AIImportRuntimeConfig(
-            enabled=settings.ai_preprocess_enabled,
+            enabled=enabled,
+            order_enabled=enabled,
+            email_enabled=enabled,
             provider=settings.ai_preprocess_provider,
             model=settings.ai_preprocess_model,
             api_key=settings.ai_preprocess_api_key,
@@ -195,9 +280,13 @@ def get_effective_ai_runtime_config(db: Session | None = None) -> AIImportRuntim
         )
 
     setting = get_or_create_ai_preprocess_setting(db)
-    runtime_enabled = setting.enabled and is_ai_model_option_enabled(db, setting.provider, setting.model)
+    model_enabled = is_ai_model_option_enabled(db, setting.provider, setting.model)
+    runtime_order_enabled = bool(setting.order_enabled) and model_enabled
+    runtime_email_enabled = bool(setting.email_enabled) and model_enabled
     return AIImportRuntimeConfig(
-        enabled=runtime_enabled,
+        enabled=runtime_order_enabled or runtime_email_enabled,
+        order_enabled=runtime_order_enabled,
+        email_enabled=runtime_email_enabled,
         provider=setting.provider,
         model=setting.model,
         api_key=setting.api_key,

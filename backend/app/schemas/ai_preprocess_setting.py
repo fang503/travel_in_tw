@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field
 
 class AiPreprocessSettingUpdate(BaseModel):
     enabled: bool = False
+    order_enabled: bool | None = None
+    email_enabled: bool | None = None
     provider: str = Field(default="openai", min_length=1, max_length=32)
     model: str = Field(default="gpt-4o", min_length=1, max_length=64)
     api_key: str | None = None
@@ -13,15 +15,28 @@ class AiPreprocessSettingUpdate(BaseModel):
     skill_path: str | None = None
 
 
+class AiProviderConfigRead(BaseModel):
+    provider: str
+    api_key: str | None
+    base_url: str | None
+    timeout_seconds: int
+    updated_at: datetime | None
+
+    model_config = {"from_attributes": True}
+
+
 class AiPreprocessSettingRead(BaseModel):
     id: int
     enabled: bool
+    order_enabled: bool
+    email_enabled: bool
     provider: str
     model: str
     api_key: str | None
     base_url: str | None
     timeout_seconds: int
     skill_path: str
+    provider_configs: dict[str, AiProviderConfigRead] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
 

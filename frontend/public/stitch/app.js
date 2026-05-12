@@ -218,6 +218,7 @@
         aiPreprocessTitle: "AI Import Preprocessing",
         aiPreprocessDescription: "Control whether uploaded files can use model-based preprocessing before import.",
         aiPreprocessEnabled: "Enable AI preprocessing",
+        aiPreprocessEmailEnabled: "Enable AI email parsing",
         aiPreprocessProvider: "Provider",
         aiPreprocessModel: "Model",
         aiPreprocessApiKey: "API Key",
@@ -655,6 +656,7 @@
     aiPreprocessTitle: "AI 导入预处理",
     aiPreprocessDescription: "控制上传文件是否在导入前使用模型进行预处理。",
     aiPreprocessEnabled: "启用 AI 预处理",
+    aiPreprocessEmailEnabled: "启用 AI 邮件解析",
     aiPreprocessProvider: "提供方",
     aiPreprocessModel: "模型",
     aiPreprocessApiKey: "API Key",
@@ -669,6 +671,7 @@
     aiPreprocessTitle: "AI 匯入預處理",
     aiPreprocessDescription: "控制上傳檔案是否在匯入前使用模型進行預處理。",
     aiPreprocessEnabled: "啟用 AI 預處理",
+    aiPreprocessEmailEnabled: "啟用 AI 郵件解析",
     aiPreprocessProvider: "提供方",
     aiPreprocessModel: "模型",
     aiPreprocessApiKey: "API Key",
@@ -2255,8 +2258,12 @@
     }
   }
 
+  function getHeaderControlsAnchor() {
+    return qs("[data-header-controls-anchor]") || qsa("header .flex.items-center.gap-6")[0];
+  }
+
   function injectLanguageSwitcher() {
-    const headerControls = qsa("header .flex.items-center.gap-6")[0];
+    const headerControls = getHeaderControlsAnchor();
     if (!headerControls) {
       return;
     }
@@ -2309,27 +2316,33 @@
   }
 
   function injectAuthControls(user) {
-    const headerControls = qsa("header .flex.items-center.gap-6")[0];
-    if (!headerControls || !user) {
+    const sidebar = qs("aside.stitch-shell-sidenav") || qs("aside");
+    if (!sidebar || !user) {
       return;
+    }
+
+    const headerWrapper = document.getElementById("stitch-auth-controls");
+    if (headerWrapper) {
+      headerWrapper.remove();
     }
 
     let wrapper = document.getElementById("stitch-auth-controls");
     if (!wrapper) {
       wrapper = document.createElement("div");
       wrapper.id = "stitch-auth-controls";
-      wrapper.className = "flex items-center gap-3";
+      wrapper.className = "stitch-auth-controls";
       wrapper.innerHTML = `
-        <span class="text-xs font-semibold text-slate-500" data-role="auth-user"></span>
-        <button type="button" class="rounded-md bg-surface-container-lowest px-3 py-2 text-xs font-semibold text-on-surface border border-outline-variant/20 hover:bg-surface-container-low transition-all" data-role="auth-logout"></button>
+        <div class="stitch-auth-main">
+          <div class="stitch-auth-copy">
+            <span class="stitch-auth-user" tabindex="0" data-role="auth-user"></span>
+            <span class="stitch-auth-role" data-role="auth-role"></span>
+          </div>
+          <button type="button" class="stitch-auth-logout" data-role="auth-logout"></button>
+        </div>
       `;
 
-      const divider = headerControls.querySelector(".h-8.w-\\[1px\\]");
-      if (divider) {
-        headerControls.insertBefore(wrapper, divider);
-      } else {
-        headerControls.appendChild(wrapper);
-      }
+      qsa(":scope > .mt-auto", sidebar).forEach((node) => node.remove());
+      sidebar.appendChild(wrapper);
 
       const logoutButton = qs('[data-role="auth-logout"]', wrapper);
       if (logoutButton) {
@@ -2345,21 +2358,22 @@
       }
     }
 
-    setText('[data-role="auth-user"]', user.full_name || user.username, wrapper);
+    const userLabel = user.username || user.full_name || "";
+    const roleLabel = getRoleLabel(user.role);
+    const userNode = qs('[data-role="auth-user"]', wrapper);
+    if (userNode) {
+      userNode.textContent = userLabel;
+      userNode.dataset.tooltip = roleLabel;
+      userNode.title = roleLabel;
+      userNode.setAttribute("aria-label", `${userLabel} · ${roleLabel}`);
+    }
+    setText('[data-role="auth-role"]', roleLabel, wrapper);
     setText('[data-role="auth-logout"]', currentLanguage === "en" ? "Logout" : "退出登录", wrapper);
   }
 
   function applyAuthenticatedShell(user) {
     if (!user) {
       return;
-    }
-
-    const profileTexts = qsa("aside .mt-auto p, nav .mt-auto p");
-    if (profileTexts[0]) {
-      profileTexts[0].textContent = user.full_name || user.username;
-    }
-    if (profileTexts[1]) {
-      profileTexts[1].textContent = getRoleLabel(user.role);
     }
 
     applyNavPermissions(user);
@@ -2400,12 +2414,16 @@
       brandSubtitle.textContent = translate("common.executiveTravel");
     }
 
-    const topBrand = qsa("header span, header p").find((node) =>
-      node.textContent?.trim().includes("Executive Wayfarer"),
-    );
-    if (topBrand) {
-      topBrand.textContent = translate("common.executiveWayfarer");
-    }
+    qsa("header span, header p").forEach((node) => {
+      const text = node.textContent?.trim() || "";
+      if (
+        text === "Executive Wayfarer" ||
+        text === "行政巡航台" ||
+        text.toLowerCase() === "system portal v4.2"
+      ) {
+        node.remove();
+      }
+    });
   }
 
   function getOrdersSnapshot(limit = 1000) {
@@ -2472,7 +2490,7 @@
       .replaceAll("'", "&#39;");
   }
 
-  function showSystemToast({ tone = "success", title, body, metrics = [], icon, container = null }) {
+  function showSystemToast({ tone = "success", title, body, metrics = [], icon, container = null, autoClose = true }) {
     let viewport = container ? qs("[data-system-toast-viewport='local']", container) : qs("[data-system-toast-viewport='global']");
     if (!viewport) {
       viewport = document.createElement("div");
@@ -2527,7 +2545,9 @@
       }, 220);
     };
     qs(".stitch-ui-system-toast-close", toast)?.addEventListener("click", closeToast);
-    window.setTimeout(closeToast, tone === "success" ? 5200 : 7600);
+    if (autoClose) {
+      window.setTimeout(closeToast, tone === "success" ? 5200 : 7600);
+    }
   }
 
   function splitRequestErrorMessage(error, fallback) {
@@ -2537,6 +2557,74 @@
       title: lines[0] || fallback,
       body: lines.slice(1).join("\n"),
     };
+  }
+
+  function getLocalizedUserManagementMessage(key, fallbackMessage) {
+    const messages = {
+      usernameExists: {
+        en: "Login username already exists. Use a different username.",
+        "zh-Hant": "登入帳號已存在，請更換帳號後重試。",
+        "zh-Hans": "登录账号已存在，请更换账号后重试。",
+      },
+      passwordTooShort: {
+        en: "Password must be at least 8 characters.",
+        "zh-Hant": "密碼至少需要 8 位。",
+        "zh-Hans": "密码至少需要 8 位。",
+      },
+      userNotFound: {
+        en: "User record was not found. Refresh the page and try again.",
+        "zh-Hant": "未找到該使用者，請重新整理頁面後再試。",
+        "zh-Hans": "未找到该用户，请刷新页面后重试。",
+      },
+      platformAccountsMissing: {
+        en: "Selected platform accounts no longer exist. Refresh the page and choose again.",
+        "zh-Hant": "選取的平台帳號已不存在，請重新整理頁面後重新選擇。",
+        "zh-Hans": "选中的平台账号已不存在，请刷新页面后重新选择。",
+      },
+      validationFailed: {
+        en: "Check the login username, display name, role, password, and authorization fields.",
+        "zh-Hant": "請檢查登入帳號、顯示名稱、角色、密碼與授權欄位。",
+        "zh-Hans": "请检查登录账号、显示名称、角色、密码和授权字段。",
+      },
+    };
+    return messages[key]?.[currentLanguage] || messages[key]?.["zh-Hans"] || fallbackMessage;
+  }
+
+  function normalizeUserManagementErrorMessage(error, fallbackMessage) {
+    const rawMessage = error instanceof Error && error.message ? String(error.message) : "";
+    const normalized = rawMessage.toLowerCase();
+    const payloadDetail = error && typeof error === "object" && "payload" in error ? error.payload?.detail : null;
+    if (Array.isArray(payloadDetail)) {
+      return getLocalizedUserManagementMessage("validationFailed", fallbackMessage);
+    }
+    if (normalized.includes("username already exists")) {
+      return getLocalizedUserManagementMessage("usernameExists", fallbackMessage);
+    }
+    if (normalized.includes("platform accounts not found")) {
+      return getLocalizedUserManagementMessage("platformAccountsMissing", fallbackMessage);
+    }
+    if (normalized.includes("password") && normalized.includes("8")) {
+      return getLocalizedUserManagementMessage("passwordTooShort", fallbackMessage);
+    }
+    if (normalized.includes("user") && normalized.includes("not found")) {
+      return getLocalizedUserManagementMessage("userNotFound", fallbackMessage);
+    }
+    return fallbackMessage;
+  }
+
+  function showUserManagementErrorToast(error, title, container = null) {
+    const requestId = error && typeof error === "object" && "requestId" in error
+      ? error.requestId
+      : "";
+    showSystemToast({
+      tone: "danger",
+      title,
+      body: normalizeUserManagementErrorMessage(error, title),
+      metrics: requestId ? [{ label: translate("common.requestId"), value: requestId }] : [],
+      icon: "error",
+      container,
+      autoClose: false,
+    });
   }
 
   function formatBookedAt(value) {
@@ -6144,11 +6232,16 @@ async function hydrateOrderStats() {
             }))
             .filter((item) => item.provider && item.model && item.is_enabled)
             .sort((left, right) => left.provider.localeCompare(right.provider) || left.sort_order - right.sort_order || left.label.localeCompare(right.label));
+          const aiProviderConfigs = aiPreprocessSettings?.provider_configs && typeof aiPreprocessSettings.provider_configs === "object"
+            ? aiPreprocessSettings.provider_configs
+            : {};
+          const getAiProviderConfig = (provider) => aiProviderConfigs[String(provider || "").trim().toLowerCase()] || null;
           const providerValues = [...new Set(aiModelRecords.map((item) => item.provider))];
           const selectedProvider = providerValues.includes(String(aiPreprocessSettings?.provider || "").trim().toLowerCase())
             ? String(aiPreprocessSettings.provider).trim().toLowerCase()
             : (providerValues[0] || "");
           const providerModels = aiModelRecords.filter((item) => item.provider === selectedProvider);
+          const selectedProviderConfig = getAiProviderConfig(selectedProvider);
           const selectedModel = providerModels.some((item) => item.model === String(aiPreprocessSettings?.model || "").trim())
             ? String(aiPreprocessSettings.model).trim()
             : (providerModels[0]?.model || "");
@@ -6159,6 +6252,8 @@ async function hydrateOrderStats() {
             ? providerModels.map((item) => `<option value="${escapeHtml(item.model)}" ${item.model === selectedModel ? "selected" : ""}>${escapeHtml(item.label || item.model)}</option>`).join("")
             : `<option value="" selected disabled>${noModelLabel}</option>`;
           const aiSaveDisabled = selectedProvider && selectedModel ? "" : "disabled";
+          const legacyAiOrderEnabled = Boolean(aiPreprocessSettings?.order_enabled ?? aiPreprocessSettings?.enabled);
+          const legacyAiEmailEnabled = Boolean(aiPreprocessSettings?.email_enabled ?? aiPreprocessSettings?.enabled);
           const aiManagerHtml = canManageAi && aiPreprocessSettings
             ? `
               <div class="space-y-4">
@@ -6168,8 +6263,12 @@ async function hydrateOrderStats() {
                 </div>
                 <form id="ai-preprocess-form" class="space-y-3">
                   <label class="flex items-center gap-3 rounded-lg bg-surface-container-high p-3 text-sm font-medium">
-                    <input name="enabled" type="checkbox" class="rounded border-outline-variant text-primary focus:ring-primary/20" ${aiPreprocessSettings.enabled ? "checked" : ""}/>
+                    <input name="order_enabled" type="checkbox" class="rounded border-outline-variant text-primary focus:ring-primary/20" ${legacyAiOrderEnabled ? "checked" : ""}/>
                     <span>${translate("settingsPage.aiPreprocessEnabled")}</span>
+                  </label>
+                  <label class="flex items-center gap-3 rounded-lg bg-surface-container-high p-3 text-sm font-medium">
+                    <input name="email_enabled" type="checkbox" class="rounded border-outline-variant text-primary focus:ring-primary/20" ${legacyAiEmailEnabled ? "checked" : ""}/>
+                    <span>${translate("settingsPage.aiPreprocessEmailEnabled")}</span>
                   </label>
                   <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1">
@@ -6188,17 +6287,17 @@ async function hydrateOrderStats() {
                   <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1">
                       <label class="text-[10px] uppercase tracking-wider font-bold text-outline">${translate("settingsPage.aiPreprocessApiKey")}</label>
-                      <input name="api_key" type="password" value="${escapeHtml(aiPreprocessSettings.api_key || "")}" placeholder="${translate("settingsPage.aiPreprocessApiKeyPlaceholder")}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
+                      <input name="api_key" type="password" value="${escapeHtml(selectedProviderConfig?.api_key ?? aiPreprocessSettings.api_key ?? "")}" placeholder="${translate("settingsPage.aiPreprocessApiKeyPlaceholder")}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
                     </div>
                     <div class="space-y-1">
                       <label class="text-[10px] uppercase tracking-wider font-bold text-outline">${translate("settingsPage.aiPreprocessBaseUrl")}</label>
-                      <input name="base_url" value="${escapeHtml(aiPreprocessSettings.base_url || "")}" placeholder="${translate("settingsPage.aiPreprocessBaseUrlPlaceholder")}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
+                      <input name="base_url" value="${escapeHtml(selectedProviderConfig?.base_url ?? aiPreprocessSettings.base_url ?? "")}" placeholder="${translate("settingsPage.aiPreprocessBaseUrlPlaceholder")}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
                     </div>
                   </div>
                   <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1">
                       <label class="text-[10px] uppercase tracking-wider font-bold text-outline">${translate("settingsPage.aiPreprocessTimeout")}</label>
-                      <input name="timeout_seconds" type="number" min="10" max="600" value="${aiPreprocessSettings.timeout_seconds || 300}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
+                      <input name="timeout_seconds" type="number" min="10" max="600" value="${selectedProviderConfig?.timeout_seconds || aiPreprocessSettings.timeout_seconds || 300}" class="w-full bg-surface-container-highest border-none rounded-md py-3 text-sm focus:ring-2 focus:ring-primary/20"/>
                     </div>
                   </div>
                   <button ${aiSaveDisabled} class="px-6 py-2 bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-md font-semibold text-sm hover:opacity-90 transition-opacity disabled:cursor-not-allowed disabled:opacity-50">${translate("settingsPage.aiPreprocessSave")}</button>
@@ -6260,6 +6359,30 @@ async function hydrateOrderStats() {
       const aiPreprocessForm = document.getElementById("ai-preprocess-form");
       if (aiPreprocessForm && !aiPreprocessForm.dataset.bound) {
         aiPreprocessForm.dataset.bound = "true";
+        const providerSelect = qs('select[name="provider"]', aiPreprocessForm);
+        const modelSelect = qs('select[name="model"]', aiPreprocessForm);
+        if (providerSelect && modelSelect) {
+          const renderModelOptionsForProvider = (provider) => {
+            const nextModels = aiModelRecords.filter((item) => item.provider === provider);
+            modelSelect.innerHTML = nextModels.length
+              ? nextModels.map((item) => `<option value="${escapeHtml(item.model)}">${escapeHtml(item.label || item.model)}</option>`).join("")
+              : `<option value="" selected disabled>${noModelLabel}</option>`;
+          };
+          const applyProviderConfig = (provider) => {
+            const config = getAiProviderConfig(provider);
+            const apiKeyInput = qs('input[name="api_key"]', aiPreprocessForm);
+            const baseUrlInput = qs('input[name="base_url"]', aiPreprocessForm);
+            const timeoutInput = qs('input[name="timeout_seconds"]', aiPreprocessForm);
+            if (apiKeyInput) apiKeyInput.value = config?.api_key || "";
+            if (baseUrlInput) baseUrlInput.value = config?.base_url || "";
+            if (timeoutInput) timeoutInput.value = String(config?.timeout_seconds || 300);
+          };
+          providerSelect.addEventListener("change", () => {
+            const provider = String(providerSelect.value || "").trim().toLowerCase();
+            renderModelOptionsForProvider(provider);
+            applyProviderConfig(provider);
+          });
+        }
         aiPreprocessForm.addEventListener("submit", async (event) => {
           event.preventDefault();
           const formData = new FormData(aiPreprocessForm);
@@ -6269,8 +6392,12 @@ async function hydrateOrderStats() {
             alert(currentLanguage === "en" ? "Add available AI models through the API before saving." : "请先通过 API 维护可用 AI 模型后再保存。");
             return;
           }
+          const orderEnabled = qs('input[name="order_enabled"]', aiPreprocessForm)?.checked || false;
+          const emailEnabled = qs('input[name="email_enabled"]', aiPreprocessForm)?.checked || false;
           const payload = {
-            enabled: qs('input[name="enabled"]', aiPreprocessForm)?.checked || false,
+            enabled: orderEnabled || emailEnabled,
+            order_enabled: orderEnabled,
+            email_enabled: emailEnabled,
             provider,
             model,
             api_key: String(formData.get("api_key") || "").trim() || null,
@@ -6327,8 +6454,15 @@ async function hydrateOrderStats() {
           const formData = new FormData(userForm);
           const userId = formData.get("user_id") ? Number(formData.get("user_id")) : null;
           const password = String(formData.get("password") || "").trim();
+          const userToastContainer = userForm.closest("section");
           if (!userId && password.length < 8) {
-            alert(ui.missingPassword);
+            showSystemToast({
+              tone: "danger",
+              title: ui.userCreateFailed,
+              body: getLocalizedUserManagementMessage("passwordTooShort", ui.missingPassword),
+              icon: "error",
+              container: userToastContainer,
+            });
             return;
           }
           const payload = {
@@ -6361,7 +6495,7 @@ async function hydrateOrderStats() {
             delete appPrefs.dataset.editingUserId;
             await hydrateSettings();
           } catch (error) {
-            alert(formatRequestError(error, userId ? ui.userUpdateFailed : ui.userCreateFailed));
+            showUserManagementErrorToast(error, userId ? ui.userUpdateFailed : ui.userCreateFailed, userToastContainer);
           }
         });
       }
@@ -6481,6 +6615,7 @@ async function hydrateOrderStats() {
           overviewBatches: "Import batches",
           overviewExceptions: "Open exceptions",
           latestRun: "Latest run",
+          operationalPulse: "Operational pulse",
           workspaceTitle: "Workspace preferences",
           workspaceHint: "These controls are local to the browser and help each operator keep output and focus consistent.",
           language: "Language",
@@ -6525,6 +6660,10 @@ async function hydrateOrderStats() {
           dangerHint: "Deleting an account also deletes its linked import and order history.",
           userAccessTitle: "User access",
           userAccessHint: "Map users to the same account taxonomy used by operations and vendors.",
+          userIdentityTitle: "User profile",
+          userIdentityHint: "Create or update the login account, display name, role, password, and status.",
+          userAuthorizationTitle: "Account authorization",
+          userAuthorizationHint: "Control which platform accounts a vendor user can access.",
           createUser: "Create user",
           updateUser: "Update user",
           noUsers: "No users found.",
@@ -6549,8 +6688,17 @@ async function hydrateOrderStats() {
           passwordCardTitle: "Password control",
           passwordCardHint: "Changing the password signs you out immediately and requires a fresh login.",
           changePassword: "Change password",
-          currentPermissions: "Permission inventory",
-          currentScope: "Current scope",
+          sessionTitle: "Active login sessions",
+          sessionHint: "Each browser or device keeps its own login. Revoke only the session you want to end.",
+          sessionCurrent: "Current session",
+          sessionOther: "Other session",
+          sessionStarted: "Started",
+          sessionLastUsed: "Last used",
+          sessionExpires: "Expires",
+          sessionIp: "IP",
+          sessionRevoke: "Revoke",
+          sessionRevokeFailed: "Failed to revoke session.",
+          sessionNone: "No active sessions.",
           notAvailable: "Not available",
           helperTitle: "Navigation and guardrails",
           helperHint: "Use these shortcuts to move between sections or search for a specific control.",
@@ -6561,11 +6709,6 @@ async function hydrateOrderStats() {
           navSecurity: "Security",
           operationalWarningTitle: "Operating note",
           operationalWarningBody: "Keep platform account naming aligned with import directories and vendor assignments to avoid ownership drift.",
-          systemTitle: "Rendering status",
-          systemStable: "The settings deck is live and all local controls have been attached.",
-          renderedAt: "Rendered at",
-          themeSummary: "Theme",
-          exportSummary: "Export",
           deleteAccountConfirm: "Delete this platform account?",
           passwordPromptCurrent: "Enter current password",
           passwordPromptNew: "Enter new password (min 8 chars)",
@@ -6595,6 +6738,7 @@ async function hydrateOrderStats() {
             overviewBatches: "匯入批次",
             overviewExceptions: "待處理異常",
             latestRun: "最近任務",
+            operationalPulse: "營運狀態",
             workspaceTitle: "工作區偏好",
             workspaceHint: "以下控制僅作用於目前瀏覽器，方便每位操作人員維持一致的輸出與節奏。",
             language: "語言",
@@ -6639,6 +6783,10 @@ async function hydrateOrderStats() {
             dangerHint: "刪除平台帳號會連帶刪除其匯入與訂單歷史。",
             userAccessTitle: "使用者授權",
             userAccessHint: "讓使用者與供應商都遵循同一套平台帳號分類。",
+            userIdentityTitle: "使用者資料",
+            userIdentityHint: "建立或更新登入帳號、顯示名稱、角色、密碼與啟用狀態。",
+            userAuthorizationTitle: "帳號授權",
+            userAuthorizationHint: "控制供應商使用者可以存取哪些平台帳號。",
             createUser: "建立使用者",
             updateUser: "更新使用者",
             noUsers: "目前沒有使用者。",
@@ -6663,8 +6811,17 @@ async function hydrateOrderStats() {
             passwordCardTitle: "密碼控制",
             passwordCardHint: "修改密碼後會立即登出，必須重新登入。",
             changePassword: "修改密碼",
-            currentPermissions: "權限清單",
-            currentScope: "目前範圍",
+            sessionTitle: "目前登入工作階段",
+            sessionHint: "每個瀏覽器或裝置都會保留自己的登入狀態，只撤銷你要結束的工作階段。",
+            sessionCurrent: "目前工作階段",
+            sessionOther: "其他工作階段",
+            sessionStarted: "開始時間",
+            sessionLastUsed: "最後使用",
+            sessionExpires: "到期時間",
+            sessionIp: "IP",
+            sessionRevoke: "撤銷",
+            sessionRevokeFailed: "撤銷工作階段失敗。",
+            sessionNone: "目前沒有登入工作階段。",
             notAvailable: "無資料",
             helperTitle: "導航與規則",
             helperHint: "可用右側捷徑快速跳轉，或透過搜尋聚焦到特定設定。",
@@ -6675,11 +6832,6 @@ async function hydrateOrderStats() {
             navSecurity: "安全",
             operationalWarningTitle: "操作提醒",
             operationalWarningBody: "平台帳號命名必須與匯入目錄、供應商授權保持一致，避免資料歸屬漂移。",
-            systemTitle: "渲染狀態",
-            systemStable: "設定甲板已完成掛載，本地控制項可以立即使用。",
-            renderedAt: "渲染時間",
-            themeSummary: "主題",
-            exportSummary: "匯出",
             deleteAccountConfirm: "確認刪除這個平台帳號嗎？",
             passwordPromptCurrent: "請輸入目前密碼",
             passwordPromptNew: "請輸入新密碼（至少 8 碼）",
@@ -6708,6 +6860,7 @@ async function hydrateOrderStats() {
             overviewBatches: "导入批次",
             overviewExceptions: "待处理异常",
             latestRun: "最近任务",
+            operationalPulse: "运营状态",
             workspaceTitle: "工作区偏好",
             workspaceHint: "以下控制只作用于当前浏览器，方便每位操作人员维持一致的输出和节奏。",
             language: "语言",
@@ -6752,6 +6905,10 @@ async function hydrateOrderStats() {
             dangerHint: "删除平台账号会连带删除其导入和订单历史。",
             userAccessTitle: "用户授权",
             userAccessHint: "让用户与供应商都遵循同一套平台账号分类。",
+            userIdentityTitle: "用户资料",
+            userIdentityHint: "创建或更新登录账号、显示名称、角色、密码与启用状态。",
+            userAuthorizationTitle: "账号授权",
+            userAuthorizationHint: "控制供应商用户可以访问哪些平台账号。",
             createUser: "创建用户",
             updateUser: "更新用户",
             noUsers: "当前没有用户。",
@@ -6776,8 +6933,17 @@ async function hydrateOrderStats() {
             passwordCardTitle: "密码控制",
             passwordCardHint: "修改密码后会立即登出，必须重新登录。",
             changePassword: "修改密码",
-            currentPermissions: "权限清单",
-            currentScope: "当前范围",
+            sessionTitle: "当前登录会话",
+            sessionHint: "每个浏览器或设备都会保留自己的登录状态，只撤销你要结束的会话。",
+            sessionCurrent: "当前会话",
+            sessionOther: "其他会话",
+            sessionStarted: "开始时间",
+            sessionLastUsed: "最后使用",
+            sessionExpires: "到期时间",
+            sessionIp: "IP",
+            sessionRevoke: "撤销",
+            sessionRevokeFailed: "撤销会话失败。",
+            sessionNone: "当前没有登录会话。",
             notAvailable: "暂无数据",
             helperTitle: "导航与规则",
             helperHint: "可以用右侧捷径快速跳转，或者通过搜索聚焦到特定设置。",
@@ -6788,11 +6954,6 @@ async function hydrateOrderStats() {
             navSecurity: "安全",
             operationalWarningTitle: "操作提醒",
             operationalWarningBody: "平台账号命名必须和导入目录、供应商授权保持一致，避免数据归属漂移。",
-            systemTitle: "渲染状态",
-            systemStable: "设置甲板已经完成挂载，本地控制项可以立即使用。",
-            renderedAt: "渲染时间",
-            themeSummary: "主题",
-            exportSummary: "导出",
             deleteAccountConfirm: "确认删除这个平台账号吗？",
             passwordPromptCurrent: "请输入当前密码",
             passwordPromptNew: "请输入新密码（至少 8 位）",
@@ -6809,17 +6970,17 @@ async function hydrateOrderStats() {
       { value: "vendor", label: ui.roleVendor },
     ];
     Object.assign(ui, {
-      sessionTitle: ui.sessionTitle || "Active login sessions",
-      sessionHint: ui.sessionHint || "Each browser or device keeps its own login. Revoke only the session you want to end.",
-      sessionCurrent: ui.sessionCurrent || "Current session",
-      sessionOther: ui.sessionOther || "Other session",
+      sessionTitle: ui.sessionTitle || "Session activity",
+      sessionHint: ui.sessionHint || "Session state is unavailable.",
+      sessionCurrent: ui.sessionCurrent || "Current",
+      sessionOther: ui.sessionOther || "Other",
       sessionStarted: ui.sessionStarted || "Started",
       sessionLastUsed: ui.sessionLastUsed || "Last used",
       sessionExpires: ui.sessionExpires || "Expires",
       sessionIp: ui.sessionIp || "IP",
       sessionRevoke: ui.sessionRevoke || "Revoke",
-      sessionRevokeFailed: ui.sessionRevokeFailed || "Failed to revoke session.",
-      sessionNone: ui.sessionNone || "No active sessions.",
+      sessionRevokeFailed: ui.sessionRevokeFailed || "Session revoke failed.",
+      sessionNone: ui.sessionNone || "No sessions.",
     });
     Object.assign(ui, {
       permissionDescriptions: ui.permissionDescriptions || (currentLanguage === "en"
@@ -6931,13 +7092,13 @@ async function hydrateOrderStats() {
     const heroEyebrow = document.getElementById("settings-eyebrow");
     const heroTitle = document.getElementById("settings-page-title");
     const heroSubtitle = document.getElementById("settings-page-subtitle");
+    const heroMetaTitle = document.getElementById("settings-hero-meta-title");
     const heroMeta = document.getElementById("settings-hero-meta");
     const overviewPanel = document.getElementById("settings-overview-panel");
     const workspacePanel = document.getElementById("settings-workspace-panel");
     const adminPanel = document.getElementById("settings-admin-panel");
     const securityPanel = document.getElementById("settings-security-panel");
     const helperPanel = document.getElementById("settings-helper-panel");
-    const footer = document.getElementById("settings-footer");
     const searchInput = qs("[data-settings-search]");
     const visibleAccounts = currentUser?.role === "vendor"
       ? accounts.filter((account) => (currentUser.assigned_platform_account_ids || []).includes(account.id))
@@ -6952,6 +7113,8 @@ async function hydrateOrderStats() {
     const editingUser = users.find((item) => item.id === editingUserId) || null;
     const recentStatuses = Object.entries(dashboard.recent_order_statuses || {}).slice(0, 6);
     const activeSessions = Array.isArray(sessions) ? sessions : [];
+    const aiApiKeyVisibleIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4"><path fill="currentColor" d="M12 5c5 0 8.73 3.11 10.5 8C20.73 17.89 17 21 12 21s-8.73-3.11-10.5-8C3.27 8.11 7 5 12 5Zm0 2c-3.95 0-6.79 2.54-8.33 6C5.21 16.46 8.05 19 12 19s6.79-2.54 8.33-6C18.79 9.54 15.95 7 12 7Zm0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg>';
+    const aiApiKeyHiddenIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4"><path fill="currentColor" d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3.05-3.05A11.4 11.4 0 0 1 12 20C7 20 3.27 16.89 1.5 12a12.8 12.8 0 0 1 4.14-5.74L2.3 3.7ZM7.1 7.72A10.38 10.38 0 0 0 3.67 12C5.2 15.46 8.04 18 12 18c1.35 0 2.57-.3 3.65-.83l-2.1-2.1A3.5 3.5 0 0 1 8.93 10.45L7.1 7.72ZM12 4c5 0 8.73 3.11 10.5 8a12.72 12.72 0 0 1-2.52 3.96l-1.42-1.42A10.42 10.42 0 0 0 20.33 12C18.8 8.54 15.96 6 12 6c-.77 0-1.51.1-2.21.29L8.22 4.72A11.65 11.65 0 0 1 12 4Zm0 4.5a3.5 3.5 0 0 1 3.5 3.5c0 .39-.06.76-.18 1.1L10.9 8.68c.34-.12.71-.18 1.1-.18Z"/></svg>';
 
     const sectionConfig = [
       { element: overviewPanel, title: ui.navOverview },
@@ -6987,11 +7150,8 @@ async function hydrateOrderStats() {
     `;
 
     const renderMetricCard = (label, value, tone = "default") => {
-      const toneClass = tone === "accent"
-        ? "border-primary/25 bg-primary/10"
-        : tone === "warm"
-          ? "border-orange-200/70 bg-orange-50/80 dark:border-orange-500/20 dark:bg-orange-500/8"
-          : "border-outline-variant/20 bg-white/72 dark:bg-slate-950/60";
+      void tone;
+      const toneClass = "border-outline-variant/20 bg-white/72 dark:bg-slate-950/60";
       return `
         <div class="rounded-[1.4rem] border ${toneClass} p-5">
           <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">${label}</p>
@@ -7035,9 +7195,27 @@ async function hydrateOrderStats() {
       `;
     };
 
+    const renderImportDirectoryButton = (importDir) => {
+      const normalizedImportDir = String(importDir || "").trim();
+      const tooltipText = normalizedImportDir || ui.notAvailable;
+      return `
+        <button
+          type="button"
+          class="stitch-settings-import-chip${normalizedImportDir ? "" : " is-empty"}"
+          data-import-dir="${escapeHtml(tooltipText)}"
+          title="${escapeHtml(tooltipText)}"
+          aria-label="${escapeHtml(`${ui.importDir}: ${tooltipText}`)}"
+        >
+          <span class="material-symbols-outlined stitch-settings-import-chip-icon">${normalizedImportDir ? "folder_open" : "folder_off"}</span>
+          <span class="stitch-settings-import-chip-label">${escapeHtml(ui.importDir)}</span>
+        </button>
+      `;
+    };
+
     if (heroEyebrow) heroEyebrow.textContent = ui.eyebrow;
     if (heroTitle) heroTitle.textContent = ui.title;
     if (heroSubtitle) heroSubtitle.textContent = ui.subtitle;
+    if (heroMetaTitle) heroMetaTitle.textContent = ui.operationalPulse;
     if (heroMeta) {
       heroMeta.innerHTML = `
         <span class="rounded-full border border-primary/20 bg-primary/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">${getRoleLabel(currentUser?.role || "operator")}</span>
@@ -7183,6 +7361,10 @@ async function hydrateOrderStats() {
     let configuredProviderValue = "";
     let aiProviderValue = "";
     let getAiModelsForProvider = () => [];
+    const aiProviderConfigs = aiPreprocessSettings?.provider_configs && typeof aiPreprocessSettings.provider_configs === "object"
+      ? aiPreprocessSettings.provider_configs
+      : {};
+    const getStoredAiProviderConfig = (provider) => aiProviderConfigs[String(provider || "").trim().toLowerCase()] || null;
 
     if (adminPanel) {
       const accessSection = `
@@ -7194,7 +7376,7 @@ async function hydrateOrderStats() {
             </div>
             <span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5 text-xs text-on-surface-variant">${ui.accountCount}: ${visibleAccounts.length}</span>
           </div>
-          <div class="mt-5 grid gap-4 xl:grid-cols-[0.7fr,1.3fr]">
+          <div class="mt-5 grid gap-4 2xl:grid-cols-[0.7fr,1.3fr]">
             <div class="space-y-3">
               ${renderMetricCard(ui.accountCount, visibleAccounts.length, "accent")}
               <div class="rounded-[1.3rem] border border-outline-variant/20 bg-surface-container-low p-4">
@@ -7202,21 +7384,21 @@ async function hydrateOrderStats() {
                 <p class="mt-2 text-base font-semibold text-on-surface">${currentScopeLabel}</p>
               </div>
             </div>
-            <div class="grid gap-3 lg:grid-cols-2">
+            <div class="stitch-settings-account-grid grid gap-3">
               ${visibleAccounts.length
                 ? visibleAccounts.map((account) => `
-                  <article class="rounded-[1.2rem] border border-outline-variant/20 bg-surface-container-low p-4">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                      <div>
+                  <article class="stitch-settings-account-card rounded-[1.2rem] border border-outline-variant/20 bg-surface-container-low p-4">
+                    <div class="stitch-settings-account-card-header flex items-start justify-between gap-3">
+                      <div class="min-w-0 flex-1">
                         <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/70">${escapeHtml(account.source_platform || "")}</p>
-                        <h4 class="mt-1.5 text-base font-bold tracking-[-0.02em] text-on-surface">${escapeHtml(account.name || "")}</h4>
+                        <h4 class="stitch-settings-account-title mt-1.5 text-base font-bold text-on-surface" title="${escapeHtml(account.name || "")}">${escapeHtml(account.name || "")}</h4>
                       </div>
-                      <span class="rounded-full border border-outline-variant/20 bg-white/85 px-3 py-1.5 text-xs text-on-surface-variant dark:bg-slate-950/45">${ui.syncInterval}: ${account.sync_interval_minutes || 0} min</span>
+                      <span class="shrink-0 rounded-full border border-outline-variant/20 bg-white/85 px-3 py-1.5 text-xs text-on-surface-variant dark:bg-slate-950/45">${ui.syncInterval}: ${account.sync_interval_minutes || 0} min</span>
                     </div>
-                    <div class="mt-3 grid gap-2">
-                      <div class="rounded-[0.95rem] bg-white/80 px-3 py-2.5 dark:bg-slate-950/45">
+                    <div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div class="min-w-0 rounded-[0.95rem] bg-white/80 px-3 py-2.5 dark:bg-slate-950/45">
                         <p class="text-[11px] uppercase tracking-[0.22em] text-on-surface-variant">${ui.importDir}</p>
-                        <p class="mt-1.5 text-sm text-on-surface">${escapeHtml(account.import_dir || "")}</p>
+                        <div class="mt-2">${renderImportDirectoryButton(account.import_dir)}</div>
                       </div>
                       <div class="rounded-[0.95rem] bg-white/80 px-3 py-2.5 dark:bg-slate-950/45">
                         <p class="text-[11px] uppercase tracking-[0.22em] text-on-surface-variant">${ui.statusColumn}</p>
@@ -7239,6 +7421,13 @@ async function hydrateOrderStats() {
                 <p class="mt-2 text-sm leading-6 text-on-surface-variant">${ui.addPlatformAccountHint}</p>
               </div>
               <span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5 text-xs text-on-surface-variant">${ui.connectedAccounts}: ${accounts.length}</span>
+            </div>
+            <div class="mt-5 grid gap-3 md:grid-cols-2">
+              ${renderMetricCard(ui.accountCount, visibleAccounts.length, "accent")}
+              <div class="rounded-[1.3rem] border border-outline-variant/20 bg-surface-container-low p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">${ui.readOnlyScope}</p>
+                <p class="mt-2 text-base font-semibold text-on-surface">${currentScopeLabel}</p>
+              </div>
             </div>
             <form id="platform-account-form" class="mt-5 space-y-4">
               <input type="hidden" name="account_id" value="${editingAccount?.id || ""}" />
@@ -7268,15 +7457,18 @@ async function hydrateOrderStats() {
                 <span class="text-xs text-on-surface-variant">${ui.dangerHint}</span>
               </div>
             </form>
-            <div class="mt-5 grid gap-3 lg:grid-cols-2">
+            <div class="stitch-settings-account-grid mt-5 grid gap-3">
               ${accounts.length
                 ? accounts.map((account) => `
-                  <div class="rounded-[1.2rem] border border-outline-variant/20 bg-surface-container-low px-4 py-4">
-                    <div class="flex flex-wrap items-start justify-between gap-4">
-                      <p class="text-sm font-semibold text-on-surface">${escapeHtml(account.source_platform || "")} / ${escapeHtml(account.name || "")}</p>
-                      <span class="rounded-full border border-outline-variant/20 bg-white/85 px-3 py-1 text-xs text-on-surface-variant dark:bg-slate-950/45">${account.sync_interval_minutes || 0} min</span>
+                  <div class="stitch-settings-account-card rounded-[1.2rem] border border-outline-variant/20 bg-surface-container-low px-4 py-4">
+                    <div class="stitch-settings-account-card-header flex items-start justify-between gap-4">
+                      <p class="stitch-settings-account-title min-w-0 flex-1 text-sm font-semibold text-on-surface" title="${escapeHtml(`${account.source_platform || ""} / ${account.name || ""}`)}">${escapeHtml(account.source_platform || "")} / ${escapeHtml(account.name || "")}</p>
+                      <span class="shrink-0 rounded-full border border-outline-variant/20 bg-white/85 px-3 py-1 text-xs text-on-surface-variant dark:bg-slate-950/45">${account.sync_interval_minutes || 0} min</span>
                     </div>
-                    <p class="mt-2 text-xs text-on-surface-variant">${escapeHtml(account.import_dir || "")}</p>
+                    <div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div>${renderImportDirectoryButton(account.import_dir)}</div>
+                      <span class="inline-flex items-center justify-center rounded-full border border-outline-variant/20 bg-white/85 px-3 py-1.5 text-xs text-on-surface-variant dark:bg-slate-950/45">${account.is_active ? ui.statusActive : ui.statusInactive}</span>
+                    </div>
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                       <button type="button" data-account-edit="${account.id}" class="rounded-full border border-outline-variant/20 px-3 py-1.5 text-xs font-semibold text-on-surface hover:bg-surface-container">${ui.editLabel}</button>
                       <button type="button" data-account-delete="${account.id}" class="rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:hover:bg-red-500/10">${ui.deleteAccount}</button>
@@ -7298,31 +7490,41 @@ async function hydrateOrderStats() {
             </div>
             <form id="user-access-form" class="mt-5 space-y-4">
               <input type="hidden" name="user_id" value="${editingUser?.id || ""}" />
-              <div class="grid gap-4 md:grid-cols-2">
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userUsername}</label>
-                  <input name="username" value="${escapeHtml(editingUser?.username || "")}" ${editingUser ? "disabled" : ""} class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
+              <section class="rounded-[1.25rem] border border-outline-variant/20 bg-surface-container-low p-4">
+                <div class="mb-4">
+                  <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/70">${ui.userIdentityTitle}</p>
+                  <p class="mt-2 text-sm leading-6 text-on-surface-variant">${ui.userIdentityHint}</p>
                 </div>
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userFullName}</label>
-                  <input name="full_name" value="${escapeHtml(editingUser?.full_name || "")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
+                <div class="grid gap-4 md:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userUsername}</label>
+                    <input name="username" value="${escapeHtml(editingUser?.username || "")}" ${editingUser ? "disabled" : ""} class="w-full rounded-[1rem] border border-outline-variant/20 bg-white/86 px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20 dark:bg-slate-950/45" />
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userFullName}</label>
+                    <input name="full_name" value="${escapeHtml(editingUser?.full_name || "")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-white/86 px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20 dark:bg-slate-950/45" />
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userRole}</label>
+                    <select name="role" class="w-full rounded-[1rem] border border-outline-variant/20 bg-white/86 px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20 dark:bg-slate-950/45">
+                      ${roleOptions.map((option) => `<option value="${option.value}" ${editingUser?.role === option.value ? "selected" : ""}>${option.label}</option>`).join("")}
+                    </select>
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userPassword}</label>
+                    <input name="password" type="password" placeholder="${editingUser ? ui.userPasswordEditHint : ""}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-white/86 px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20 dark:bg-slate-950/45" />
+                  </div>
                 </div>
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userRole}</label>
-                  <select name="role" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20">
-                    ${roleOptions.map((option) => `<option value="${option.value}" ${editingUser?.role === option.value ? "selected" : ""}>${option.label}</option>`).join("")}
-                  </select>
+                <label class="mt-4 flex items-center gap-3 rounded-[1rem] border border-outline-variant/20 bg-white/86 px-4 py-3 text-sm text-on-surface dark:bg-slate-950/45">
+                  <input name="is_active" type="checkbox" class="h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary/20" ${(editingUser?.is_active ?? true) ? "checked" : ""} />
+                  <span>${ui.userActive}</span>
+                </label>
+              </section>
+              <section class="rounded-[1.25rem] border border-outline-variant/20 bg-surface-container-low p-4">
+                <div class="mb-4">
+                  <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/70">${ui.userAuthorizationTitle}</p>
+                  <p class="mt-2 text-sm leading-6 text-on-surface-variant">${ui.userAuthorizationHint}</p>
                 </div>
-                <div class="space-y-2">
-                  <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userPassword}</label>
-                  <input name="password" type="password" placeholder="${editingUser ? ui.userPasswordEditHint : ""}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
-                </div>
-              </div>
-              <label class="flex items-center gap-3 rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface">
-                <input name="is_active" type="checkbox" class="h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary/20" ${(editingUser?.is_active ?? true) ? "checked" : ""} />
-                <span>${ui.userActive}</span>
-              </label>
-              <div class="rounded-[1.2rem] border border-outline-variant/20 bg-surface-container-low p-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${ui.userAssignments}</p>
                   <p class="text-xs text-on-surface-variant">${ui.userAssignmentsHint}</p>
@@ -7335,7 +7537,7 @@ async function hydrateOrderStats() {
                       </label>
                     `).join("")}</div>`
                   : `<div class="mt-3 text-sm text-on-surface-variant">${ui.noAccounts}</div>`}
-              </div>
+              </section>
               <div class="flex flex-wrap items-center gap-3">
                 <button class="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90">${editingUser ? ui.updateUser : ui.createUser}</button>
                 ${editingUser ? `<button type="button" id="user-access-cancel" class="rounded-full border border-outline-variant/20 px-5 py-2.5 text-sm font-semibold text-on-surface hover:bg-surface-container">${ui.cancelEdit}</button>` : ""}
@@ -7369,6 +7571,8 @@ async function hydrateOrderStats() {
           emailHint: "Analyze inbound platform emails and route structured changes to the business flow.",
           restoreDefaults: "Restore defaults",
           keyHint: "API keys are stored with the system AI configuration.",
+          showApiKey: "Show API key",
+          hideApiKey: "Hide API key",
           baseUrlOptional: "Base URL (optional)",
           secondsUnit: "sec",
           noProviders: "No model providers available",
@@ -7387,6 +7591,8 @@ async function hydrateOrderStats() {
             emailHint: "深度分析入站郵件內容，智慧識別用戶意圖並自動分類歸檔。",
             restoreDefaults: "恢復預設值",
             keyHint: "您的 API 金鑰會儲存在系統 AI 配置中。",
+            showApiKey: "顯示 API Key",
+            hideApiKey: "隱藏 API Key",
             baseUrlOptional: "Base URL（可選）",
             secondsUnit: "秒",
             noProviders: "目前無可用模型提供商",
@@ -7404,6 +7610,8 @@ async function hydrateOrderStats() {
             emailHint: "深度分析入站邮件内容，智能识别用户意图并自动分类归档。",
             restoreDefaults: "恢复默认值",
             keyHint: "您的 API 密钥会储存在系统 AI 配置中。",
+            showApiKey: "显示 API Key",
+            hideApiKey: "隐藏 API Key",
             baseUrlOptional: "Base URL（可选）",
             secondsUnit: "秒",
             noProviders: "当前无可用模型提供商",
@@ -7502,8 +7710,14 @@ async function hydrateOrderStats() {
         : (currentProviderModelOptions[0]?.value || "");
       providerSelectOptions = hasAvailableAiModels ? providerOptions : [noProviderOption];
       const modelOptions = currentProviderModelOptions.length ? currentProviderModelOptions : [noModelOption];
+      const selectedProviderConfig = getStoredAiProviderConfig(aiProviderValue);
       const rawAiTimeoutValue = Number(aiPreprocessSettings?.timeout_seconds || 300);
-      const aiTimeoutValue = rawAiTimeoutValue === 90 ? 300 : rawAiTimeoutValue;
+      const rawProviderTimeoutValue = Number(selectedProviderConfig?.timeout_seconds || rawAiTimeoutValue || 300);
+      const aiTimeoutValue = Number.isFinite(rawProviderTimeoutValue) && rawProviderTimeoutValue > 0
+        ? rawProviderTimeoutValue
+        : 300;
+      const aiOrderEnabled = Boolean(aiPreprocessSettings?.order_enabled ?? aiPreprocessSettings?.enabled);
+      const aiEmailEnabled = Boolean(aiPreprocessSettings?.email_enabled ?? aiPreprocessSettings?.enabled);
       const renderAiBrandImage = (option, kind) => {
         const brand = kind === "provider"
           ? option
@@ -7574,7 +7788,7 @@ async function hydrateOrderStats() {
                       <span class="mt-1.5 block text-[11px] leading-4 text-on-surface-variant">${aiUi.orderHint}</span>
                     </span>
                   </span>
-                  <input name="enabled" type="checkbox" class="mt-1 h-5 w-5 rounded-full border-outline-variant text-primary focus:ring-primary/20" ${aiPreprocessSettings.enabled ? "checked" : ""} />
+                  <input name="order_enabled" type="checkbox" class="mt-1 h-5 w-5 rounded-full border-outline-variant text-primary focus:ring-primary/20" ${aiOrderEnabled ? "checked" : ""} />
                 </label>
                 <label class="group flex min-h-[5.6rem] cursor-pointer items-start justify-between gap-3 rounded-[1rem] border border-outline-variant/20 bg-surface-container-low p-3 transition hover:border-outline-variant/40 hover:bg-surface-container">
                   <span class="flex min-w-0 gap-3">
@@ -7586,7 +7800,7 @@ async function hydrateOrderStats() {
                       <span class="mt-1.5 block text-[11px] leading-4 text-on-surface-variant">${aiUi.emailHint}</span>
                     </span>
                   </span>
-                  <input type="checkbox" data-ai-linked-enabled class="mt-1 h-5 w-5 rounded-full border-outline-variant text-primary focus:ring-primary/20" ${aiPreprocessSettings.enabled ? "checked" : ""} />
+                  <input name="email_enabled" type="checkbox" class="mt-1 h-5 w-5 rounded-full border-outline-variant text-primary focus:ring-primary/20" ${aiEmailEnabled ? "checked" : ""} />
                 </label>
               </div>
               <div class="rounded-[1.2rem] border border-outline-variant/20 bg-white/78 p-4 dark:bg-slate-950/45">
@@ -7603,16 +7817,16 @@ async function hydrateOrderStats() {
                   <div class="space-y-2 md:col-span-2">
                     <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessApiKey")}</label>
                     <div class="relative">
-                      <input name="api_key" type="password" value="${escapeHtml(aiPreprocessSettings.api_key || "")}" placeholder="${translate("settingsPage.aiPreprocessApiKeyPlaceholder")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 pr-12 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
-                      <button type="button" data-ai-api-key-toggle class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container hover:text-on-surface" aria-label="Toggle API key visibility">
-                        <svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4"><path fill="currentColor" d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3.05-3.05A11.4 11.4 0 0 1 12 20C7 20 3.27 16.89 1.5 12a12.8 12.8 0 0 1 4.14-5.74L2.3 3.7ZM7.1 7.72A10.38 10.38 0 0 0 3.67 12C5.2 15.46 8.04 18 12 18c1.35 0 2.57-.3 3.65-.83l-2.1-2.1A3.5 3.5 0 0 1 8.93 10.45L7.1 7.72ZM12 4c5 0 8.73 3.11 10.5 8a12.72 12.72 0 0 1-2.52 3.96l-1.42-1.42A10.42 10.42 0 0 0 20.33 12C18.8 8.54 15.96 6 12 6c-.77 0-1.51.1-2.21.29L8.22 4.72A11.65 11.65 0 0 1 12 4Zm0 4.5a3.5 3.5 0 0 1 3.5 3.5c0 .39-.06.76-.18 1.1L10.9 8.68c.34-.12.71-.18 1.1-.18Z"/></svg>
+                      <input name="api_key" type="password" value="${escapeHtml(selectedProviderConfig?.api_key ?? aiPreprocessSettings.api_key ?? "")}" placeholder="${translate("settingsPage.aiPreprocessApiKeyPlaceholder")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 pr-12 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
+                      <button type="button" data-ai-api-key-toggle data-visible="false" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-on-surface-variant transition hover:bg-surface-container hover:text-on-surface" aria-label="${escapeHtml(aiUi.showApiKey)}" title="${escapeHtml(aiUi.showApiKey)}">
+                        ${aiApiKeyVisibleIcon}
                       </button>
                     </div>
                     <p class="text-xs leading-5 text-on-surface-variant">${aiUi.keyHint}</p>
                   </div>
                   <div class="space-y-2">
                     <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${aiUi.baseUrlOptional}</label>
-                    <input name="base_url" value="${escapeHtml(aiPreprocessSettings.base_url || "")}" placeholder="${escapeHtml(providerOptions.find((option) => option.value === aiProviderValue)?.baseUrl || "")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
+                    <input name="base_url" value="${escapeHtml(selectedProviderConfig?.base_url ?? aiPreprocessSettings.base_url ?? "")}" placeholder="${escapeHtml(providerOptions.find((option) => option.value === aiProviderValue)?.baseUrl || "")}" class="w-full rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:ring-2 focus:ring-primary/20" />
                   </div>
                   <div class="space-y-2">
                     <label class="text-[11px] font-semibold uppercase tracking-[0.22em] text-on-surface-variant">${translate("settingsPage.aiPreprocessTimeout")}</label>
@@ -7634,10 +7848,9 @@ async function hydrateOrderStats() {
 
       adminPanel.innerHTML = `
         ${renderSectionHeader(ui.navAdmin, ui.adminTitle, ui.adminHint)}
-        <div class="mt-7 grid gap-5 xl:grid-cols-[1.08fr,0.92fr]">
+        <div class="mt-7 grid gap-5 2xl:grid-cols-[1.08fr,0.92fr]">
           <div class="space-y-5">
-            ${accessSection}
-            ${canManagePlatformAccounts ? accountSection : ""}
+            ${canManagePlatformAccounts ? accountSection : accessSection}
           </div>
           <div class="space-y-5">
             ${canManageUsers ? userSection : ""}
@@ -7690,61 +7903,34 @@ async function hydrateOrderStats() {
                 : `<div class="rounded-[1.15rem] border border-dashed border-outline-variant/30 bg-surface-container-low px-4 py-6 text-sm text-on-surface-variant">${ui.sessionNone}</div>`}
             </div>
           </div>
-          <div class="rounded-[1.5rem] border border-outline-variant/20 bg-white/72 p-5 dark:bg-slate-950/55">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">${ui.currentScope}</p>
-            <p class="mt-3 text-lg font-semibold text-on-surface">${currentScopeLabel}</p>
-            <div class="mt-4 flex flex-wrap gap-2">
-              <span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5 text-xs text-on-surface-variant">${ui.visibleAccounts}: ${visibleAccounts.length}</span>
-              <span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5 text-xs text-on-surface-variant">${ui.overviewPlatforms}: ${dashboard.active_platforms ?? 0}</span>
-            </div>
-          </div>
-          <div class="rounded-[1.5rem] border border-outline-variant/20 bg-white/72 p-5 dark:bg-slate-950/55">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant">${ui.currentPermissions}</p>
-            <div class="mt-4">
-              ${renderPermissionDescriptions(currentPermissions)}
-            </div>
-          </div>
         </div>
       `;
     }
 
     if (helperPanel) {
       helperPanel.innerHTML = `
-        ${renderSectionHeader("Assist", ui.helperTitle, ui.helperHint)}
-        <div class="mt-6 space-y-4">
-          <div class="grid gap-3">
+        <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/70">Assist</p>
+            <h3 class="mt-2 text-xl font-extrabold tracking-[-0.02em] text-on-surface">${ui.helperTitle}</h3>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-on-surface-variant">${ui.helperHint}</p>
+          </div>
+          <nav class="stitch-settings-helper-nav" aria-label="${escapeHtml(ui.helperTitle)}">
             ${[
               { href: "#settings-overview-panel", label: ui.navOverview, caption: ui.profileTitle },
               { href: "#settings-admin-panel", label: ui.navAdmin, caption: ui.adminTitle },
               { href: "#settings-security-panel", label: ui.navSecurity, caption: ui.securityTitle },
             ].map((item) => `
-              <a href="${item.href}" class="rounded-[1.15rem] border border-outline-variant/20 bg-white/72 px-4 py-4 transition-colors hover:border-primary/20 hover:bg-primary/5 dark:bg-slate-950/55">
-                <span class="block text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/70">${item.label}</span>
-                <span class="mt-2 block text-sm font-semibold text-on-surface">${item.caption}</span>
+              <a href="${item.href}" class="stitch-settings-helper-link">
+                <span class="stitch-settings-helper-link-label">${item.label}</span>
+                <span class="stitch-settings-helper-link-caption">${item.caption}</span>
               </a>
             `).join("")}
-          </div>
-          <div class="rounded-[1.35rem] border border-outline-variant/20 bg-white/72 p-5 dark:bg-slate-950/55">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/70">${ui.operationalWarningTitle}</p>
-            <p class="mt-3 text-sm leading-6 text-on-surface-variant">${ui.operationalWarningBody}</p>
-          </div>
-          <div class="rounded-[1.35rem] border border-dashed border-outline-variant/30 bg-white/68 p-5 text-sm text-on-surface-variant dark:bg-slate-950/45">${ui.searchNoMatch}</div>
+          </nav>
         </div>
-      `;
-    }
-
-    if (footer) {
-      footer.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/70">${ui.systemTitle}</p>
-            <p class="mt-2 text-sm text-on-surface-variant">${ui.systemStable}</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
-            <span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5">${ui.renderedAt}: ${formatDateTime(new Date().toISOString())}</span>
-            <span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5">${ui.themeSummary}: ${preferences.theme}</span>
-            <span class="rounded-full border border-outline-variant/20 bg-surface-container px-3 py-1.5">${ui.exportSummary}: ${preferences.exportFormat}</span>
-          </div>
+        <div class="mt-4 rounded-[1rem] border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm leading-6 text-on-surface-variant dark:bg-slate-950/45">
+          <span class="font-semibold text-primary">${ui.operationalWarningTitle}</span>
+          <span class="ml-2">${ui.operationalWarningBody}</span>
         </div>
       `;
     }
@@ -7886,8 +8072,15 @@ async function hydrateOrderStats() {
         const formData = new FormData(userAccessForm);
         const userId = formData.get("user_id") ? Number(formData.get("user_id")) : null;
         const password = String(formData.get("password") || "").trim();
+        const userToastContainer = userAccessForm.closest("section") || adminPanel;
         if (!userId && password.length < 8) {
-          alert(ui.missingPassword);
+          showSystemToast({
+            tone: "danger",
+            title: ui.userCreateFailed,
+            body: getLocalizedUserManagementMessage("passwordTooShort", ui.missingPassword),
+            icon: "error",
+            container: userToastContainer,
+          });
           return;
         }
         const payload = {
@@ -7921,7 +8114,7 @@ async function hydrateOrderStats() {
           }
           await hydrateSettings();
         } catch (error) {
-          alert(formatRequestError(error, userId ? ui.userUpdateFailed : ui.userCreateFailed));
+          showUserManagementErrorToast(error, userId ? ui.userUpdateFailed : ui.userCreateFailed, userToastContainer);
         }
       });
     }
@@ -7996,15 +8189,18 @@ async function hydrateOrderStats() {
         if (display) display.innerHTML = renderAiOptionContent(option, kind);
         if (menu) menu.innerHTML = options.map((item) => renderAiOptionButton(item, kind, option.value)).join("");
       };
-      const syncLinkedAiToggles = (checked) => {
-        const primaryToggle = qs('input[name="enabled"]', aiPreprocessForm);
-        const linkedToggle = qs("[data-ai-linked-enabled]", aiPreprocessForm);
-        if (primaryToggle) primaryToggle.checked = checked;
-        if (linkedToggle) linkedToggle.checked = checked;
+      const applyStoredAiProviderConfig = (providerOption) => {
+        const config = getStoredAiProviderConfig(providerOption?.value);
+        const apiKeyInput = qs('input[name="api_key"]', aiPreprocessForm);
+        const baseUrlInput = qs('input[name="base_url"]', aiPreprocessForm);
+        const timeoutInput = qs('input[name="timeout_seconds"]', aiPreprocessForm);
+        if (apiKeyInput) apiKeyInput.value = config?.api_key || "";
+        if (baseUrlInput) {
+          baseUrlInput.value = config?.base_url || "";
+          baseUrlInput.placeholder = providerOption?.baseUrl || "";
+        }
+        if (timeoutInput) timeoutInput.value = String(config?.timeout_seconds || 300);
       };
-      qsa('input[name="enabled"], [data-ai-linked-enabled]', aiPreprocessForm).forEach((toggle) => {
-        toggle.addEventListener("change", () => syncLinkedAiToggles(toggle.checked));
-      });
       qsa("[data-ai-select-trigger]", aiPreprocessForm).forEach((trigger) => {
         trigger.addEventListener("click", () => {
           const kind = trigger.getAttribute("data-ai-select-trigger");
@@ -8033,6 +8229,7 @@ async function hydrateOrderStats() {
           const nextModel = nextModelOptions[0];
           if (baseUrlInput) baseUrlInput.placeholder = option.baseUrl || "";
           if (nextModel) updateAiSelect("model", nextModel, nextModelOptions);
+          applyStoredAiProviderConfig(option);
         }
         closeAiSelectMenus();
       });
@@ -8041,7 +8238,13 @@ async function hydrateOrderStats() {
         apiKeyToggle.addEventListener("click", () => {
           const input = qs('input[name="api_key"]', aiPreprocessForm);
           if (input) {
-            input.type = input.type === "password" ? "text" : "password";
+            const nextVisible = input.type === "password";
+            input.type = nextVisible ? "text" : "password";
+            apiKeyToggle.dataset.visible = String(nextVisible);
+            apiKeyToggle.innerHTML = nextVisible ? aiApiKeyHiddenIcon : aiApiKeyVisibleIcon;
+            const nextLabel = nextVisible ? aiUi.hideApiKey : aiUi.showApiKey;
+            apiKeyToggle.setAttribute("aria-label", nextLabel);
+            apiKeyToggle.setAttribute("title", nextLabel);
           }
         });
       }
@@ -8049,6 +8252,7 @@ async function hydrateOrderStats() {
       if (resetButton) {
         resetButton.addEventListener("click", () => {
           const defaults = {
+            api_key: "",
             base_url: "",
             timeout_seconds: "300",
           };
@@ -8078,8 +8282,12 @@ async function hydrateOrderStats() {
           alert(aiUi.saveUnavailable);
           return;
         }
+        const orderEnabled = qs('input[name="order_enabled"]', aiPreprocessForm)?.checked || false;
+        const emailEnabled = qs('input[name="email_enabled"]', aiPreprocessForm)?.checked || false;
         const payload = {
-          enabled: qs('input[name="enabled"]', aiPreprocessForm)?.checked || false,
+          enabled: orderEnabled || emailEnabled,
+          order_enabled: orderEnabled,
+          email_enabled: emailEnabled,
           provider,
           model,
           api_key: String(formData.get("api_key") || "").trim() || null,

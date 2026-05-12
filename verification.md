@@ -391,3 +391,82 @@ http://127.0.0.1:5173/stitch/order-stats.html
 ## 结论
 
 订单统计页现在默认带订单订购时间筛选，范围为最近 30 天。导出订单数据会复用当前页面表单中的订购时间；如果用户手动清空默认日期，则导出不再带订购时间范围，可用于导出全部订单数据。
+
+---
+
+# 2026-05-12 设置页平台账号区块合并验证
+
+- 执行者：Codex
+- 范围：设置页管理工作区中“权限拓扑”与“平台账号”两个平台账号相关区块合并。
+
+## 执行结果
+
+| 验证项 | 结果 |
+| --- | --- |
+| 管理员视图平台账号区块数量 | 通过，平台账号信息合并为一个面板 |
+| 平台账号面板标题 | 通过，未出现 `undefined` |
+| 账号数量与只读范围摘要 | 通过，保留在合并后的平台账号面板顶部 |
+| 平台账号编辑入口 | 通过，账号列表中仍保留编辑操作 |
+| 独立权限拓扑面板 | 通过，管理员视图不再单独显示 |
+| 前端静态脚本语法检查 | 通过 |
+| 前端生产构建 | 通过 |
+| Diff 空白检查 | 通过 |
+
+执行命令：
+```powershell
+node --check frontend/public/stitch/app.js
+cd frontend; npm run build
+git diff --check
+```
+
+浏览器验证：
+```text
+http://127.0.0.1:5173/stitch/settings.html
+登录账号：admin / admin123456
+合并后首个管理区块：平台账号
+```
+
+## 结论
+
+设置页中原本分开的“权限拓扑”和“平台账号”已在管理员视图中合并为单个平台账号面板。该面板同时展示账号数量、只读范围、创建/编辑表单和账号列表，减少了重复卡片和上下滚动冗余。
+
+---
+
+# 2026-05-12 设置页 AI 配置独立开关验证
+- 执行者：Codex
+- 范围：设置页“启用 AI 订单处理”和“启用 AI 邮件解析”从同一总开关拆分为互相独立的配置项。
+
+## 执行结果
+
+| 验证项 | 结果 |
+| --- | --- |
+| 前端开关 DOM | 通过，订单开关为 `order_enabled`，邮件开关为 `email_enabled` |
+| 前端联动逻辑 | 通过，已移除旧的 `data-ai-linked-enabled` 与同步函数 |
+| 浏览器交互验证 | 通过，切换订单开关不会改变邮件开关，切换邮件开关不会改变订单开关 |
+| 后端 API 字段 | 通过，读写接口返回 `enabled`、`order_enabled`、`email_enabled` |
+| 订单 AI 预处理分流 | 通过，仅受 `order_enabled` 控制 |
+| 邮件 AI 解析分流 | 通过，仅受 `email_enabled` 控制 |
+| 前端静态脚本语法检查 | 通过 |
+| 前端生产构建 | 通过 |
+| 后端定向测试 | 通过，5 passed |
+| Diff 空白检查 | 通过 |
+
+执行命令：
+```powershell
+python -m py_compile backend\app\models\ai_preprocess_setting.py backend\app\schemas\ai_preprocess_setting.py backend\app\services\ai_preprocess_settings_service.py backend\app\services\ai_import_preprocess_service.py backend\app\services\email_parser_service.py backend\app\db\schema.py backend\app\api\routes.py
+node --check frontend/public/stitch/app.js
+cd frontend; npm run build
+python -m pytest backend\tests\test_sync_flow.py -k "ai_preprocess_settings or ai_model_options or email_ai_fallback or upload_can_use_ai_preprocess" -q
+git diff --check
+```
+
+浏览器验证：
+```text
+http://127.0.0.1:5173/stitch/settings.html
+登录账号：admin / admin123456
+验证结果：order_enabled=false、email_enabled=true 时保持独立；随后 email_enabled=false 不会反向改动 order_enabled。
+```
+
+## 结论
+
+此前两个 AI 配置会同时开关，是因为前端把两个 checkbox 绑定到同一个 `enabled` 状态并用同步函数强制联动，后端也只保存一个总开关。现在配置已拆分为订单 AI 与邮件 AI 两个独立字段，`enabled` 仅作为兼容汇总值保留。

@@ -1512,6 +1512,8 @@ def test_ai_preprocess_settings_api_can_read_and_update(
     get_resp = client.get("/api/ai-preprocess-settings", headers=auth_headers)
     assert get_resp.status_code == 200
     assert get_resp.json()["provider"] == "openai"
+    assert "order_enabled" in get_resp.json()
+    assert "email_enabled" in get_resp.json()
 
     model_resp = client.post(
         "/api/ai-model-options",
@@ -1523,7 +1525,9 @@ def test_ai_preprocess_settings_api_can_read_and_update(
     update_resp = client.put(
         "/api/ai-preprocess-settings",
         json={
-            "enabled": True,
+            "enabled": False,
+            "order_enabled": True,
+            "email_enabled": False,
             "provider": "openai",
             "model": "gpt-4o",
             "api_key": "test-key",
@@ -1535,14 +1539,21 @@ def test_ai_preprocess_settings_api_can_read_and_update(
     assert update_resp.status_code == 200
     payload = update_resp.json()
     assert payload["enabled"] is True
+    assert payload["order_enabled"] is True
+    assert payload["email_enabled"] is False
     assert payload["api_key"] == "test-key"
     assert payload["base_url"] == "https://example.com/v1"
     assert payload["timeout_seconds"] == 120
+    assert payload["provider_configs"]["openai"]["api_key"] == "test-key"
+    assert payload["provider_configs"]["openai"]["base_url"] == "https://example.com/v1"
+    assert payload["provider_configs"]["openai"]["timeout_seconds"] == 120
 
     invalid_resp = client.put(
         "/api/ai-preprocess-settings",
         json={
-            "enabled": True,
+            "enabled": False,
+            "order_enabled": True,
+            "email_enabled": False,
             "provider": "openai",
             "model": "not-maintained",
             "api_key": "test-key",
@@ -1551,6 +1562,66 @@ def test_ai_preprocess_settings_api_can_read_and_update(
         headers=auth_headers,
     )
     assert invalid_resp.status_code == 400
+
+
+def test_ai_preprocess_settings_keeps_provider_specific_runtime_values(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    openai_model_resp = client.post(
+        "/api/ai-model-options",
+        json={"provider": "openai", "model_id": "gpt-4o", "display_name": "GPT-4o"},
+        headers=auth_headers,
+    )
+    assert openai_model_resp.status_code == 200
+    deepseek_model_resp = client.post(
+        "/api/ai-model-options",
+        json={"provider": "deepseek", "model_id": "deepseek-chat", "display_name": "DeepSeek Chat"},
+        headers=auth_headers,
+    )
+    assert deepseek_model_resp.status_code == 200
+
+    openai_settings_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "order_enabled": True,
+            "email_enabled": False,
+            "provider": "openai",
+            "model": "gpt-4o",
+            "api_key": "openai-key",
+            "base_url": "https://openai.example/v1",
+            "timeout_seconds": 111,
+        },
+        headers=auth_headers,
+    )
+    assert openai_settings_resp.status_code == 200
+
+    deepseek_settings_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "order_enabled": False,
+            "email_enabled": True,
+            "provider": "deepseek",
+            "model": "deepseek-chat",
+            "api_key": "deepseek-key",
+            "base_url": "https://deepseek.example/v1",
+            "timeout_seconds": 222,
+        },
+        headers=auth_headers,
+    )
+    assert deepseek_settings_resp.status_code == 200
+
+    settings_resp = client.get("/api/ai-preprocess-settings", headers=auth_headers)
+    assert settings_resp.status_code == 200
+    provider_configs = settings_resp.json()["provider_configs"]
+    assert provider_configs["openai"]["api_key"] == "openai-key"
+    assert provider_configs["openai"]["base_url"] == "https://openai.example/v1"
+    assert provider_configs["openai"]["timeout_seconds"] == 111
+    assert provider_configs["deepseek"]["api_key"] == "deepseek-key"
+    assert provider_configs["deepseek"]["base_url"] == "https://deepseek.example/v1"
+    assert provider_configs["deepseek"]["timeout_seconds"] == 222
 
 
 def test_ai_model_options_can_be_managed_from_api(client: TestClient, auth_headers: dict[str, str]) -> None:
@@ -1581,6 +1652,8 @@ def test_ai_model_options_can_be_managed_from_api(client: TestClient, auth_heade
         "/api/ai-preprocess-settings",
         json={
             "enabled": True,
+            "order_enabled": True,
+            "email_enabled": True,
             "provider": "deepseek",
             "model": "deepseek-new",
             "api_key": "db-model-key",
@@ -1590,7 +1663,10 @@ def test_ai_model_options_can_be_managed_from_api(client: TestClient, auth_heade
     )
     assert settings_resp.status_code == 200
     with db_session.SessionLocal() as db:
-        assert get_effective_ai_runtime_config(db).enabled is True
+        runtime_config = get_effective_ai_runtime_config(db)
+        assert runtime_config.enabled is True
+        assert runtime_config.order_enabled is True
+        assert runtime_config.email_enabled is True
 
     update_resp = client.put(
         f"/api/ai-model-options/{created['id']}",
@@ -1603,9 +1679,15 @@ def test_ai_model_options_can_be_managed_from_api(client: TestClient, auth_heade
     assert update_resp.json()["sort_order"] == 0
     disabled_settings_resp = client.get("/api/ai-preprocess-settings", headers=auth_headers)
     assert disabled_settings_resp.status_code == 200
-    assert disabled_settings_resp.json()["enabled"] is False
+    disabled_settings = disabled_settings_resp.json()
+    assert disabled_settings["enabled"] is False
+    assert disabled_settings["order_enabled"] is False
+    assert disabled_settings["email_enabled"] is False
     with db_session.SessionLocal() as db:
-        assert get_effective_ai_runtime_config(db).enabled is False
+        runtime_config = get_effective_ai_runtime_config(db)
+        assert runtime_config.enabled is False
+        assert runtime_config.order_enabled is False
+        assert runtime_config.email_enabled is False
 
     enabled_resp = client.get("/api/ai-model-options", headers=auth_headers)
     assert enabled_resp.status_code == 200
@@ -1621,6 +1703,8 @@ def test_ai_model_options_can_be_managed_from_api(client: TestClient, auth_heade
         "/api/ai-preprocess-settings",
         json={
             "enabled": True,
+            "order_enabled": True,
+            "email_enabled": True,
             "provider": "deepseek",
             "model": "deepseek-new",
             "api_key": "db-model-key",
@@ -1638,9 +1722,15 @@ def test_ai_model_options_can_be_managed_from_api(client: TestClient, auth_heade
     assert all(item["model_id"] != "deepseek-new" for item in after_delete_resp.json())
     deleted_settings_resp = client.get("/api/ai-preprocess-settings", headers=auth_headers)
     assert deleted_settings_resp.status_code == 200
-    assert deleted_settings_resp.json()["enabled"] is False
+    deleted_settings = deleted_settings_resp.json()
+    assert deleted_settings["enabled"] is False
+    assert deleted_settings["order_enabled"] is False
+    assert deleted_settings["email_enabled"] is False
     with db_session.SessionLocal() as db:
-        assert get_effective_ai_runtime_config(db).enabled is False
+        runtime_config = get_effective_ai_runtime_config(db)
+        assert runtime_config.enabled is False
+        assert runtime_config.order_enabled is False
+        assert runtime_config.email_enabled is False
 
 
 def test_ai_provider_base_urls_cover_common_vendors() -> None:
@@ -1677,6 +1767,8 @@ def test_email_ai_fallback_uses_saved_ai_preprocess_settings(
         "/api/ai-preprocess-settings",
         json={
             "enabled": True,
+            "order_enabled": False,
+            "email_enabled": True,
             "provider": "openai",
             "model": "gpt-email-test",
             "api_key": "db-email-key",
@@ -1694,6 +1786,8 @@ def test_email_ai_fallback_uses_saved_ai_preprocess_settings(
         captured["subject"] = subject
         captured["body"] = body
         captured["enabled"] = runtime_config.enabled
+        captured["order_enabled"] = runtime_config.order_enabled
+        captured["email_enabled"] = runtime_config.email_enabled
         captured["provider"] = runtime_config.provider
         captured["model"] = runtime_config.model
         captured["api_key"] = runtime_config.api_key
@@ -1752,12 +1846,94 @@ def test_email_ai_fallback_uses_saved_ai_preprocess_settings(
             "subject": "Please review this travel platform message",
             "body": "This message has no rule-friendly order id and should use AI fallback.",
             "enabled": True,
+            "order_enabled": False,
+            "email_enabled": True,
             "provider": "openai",
             "model": "gpt-email-test",
             "api_key": "db-email-key",
             "base_url": "https://ai.example.test/v1",
             "timeout_seconds": 123,
         }
+
+
+def test_email_ai_fallback_respects_email_switch(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    from app.db import session as db_session
+    from app.models.email_account import EmailAccount
+    from app.models.email_message import EmailMessage
+    from app.services import email_parser_service
+
+    model_resp = client.post(
+        "/api/ai-model-options",
+        json={"provider": "openai", "model_id": "gpt-email-disabled-test", "display_name": "GPT Email Disabled Test"},
+        headers=auth_headers,
+    )
+    assert model_resp.status_code == 200
+
+    settings_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "order_enabled": True,
+            "email_enabled": False,
+            "provider": "openai",
+            "model": "gpt-email-disabled-test",
+            "api_key": "db-email-key",
+            "timeout_seconds": 123,
+        },
+        headers=auth_headers,
+    )
+    assert settings_resp.status_code == 200
+
+    called = False
+
+    def fake_extract_order_info_by_ai(*args, **kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("邮件 AI 开关关闭时不应调用 AI 解析")
+
+    monkeypatch.setattr(email_parser_service, "extract_order_info_by_ai", fake_extract_order_info_by_ai)
+
+    with db_session.SessionLocal() as db:
+        account = EmailAccount(
+            email_address="ai-disabled@example.com",
+            display_name="AI Disabled",
+            provider="custom",
+            imap_host="imap.example.com",
+            imap_port=993,
+            imap_username="ai-disabled@example.com",
+            imap_password_encrypted="placeholder",
+            smtp_host="smtp.example.com",
+            smtp_port=587,
+            smtp_username="ai-disabled@example.com",
+            smtp_password_encrypted="placeholder",
+            sync_enabled=True,
+            sync_interval_minutes=30,
+        )
+        db.add(account)
+        db.flush()
+        message = EmailMessage(
+            email_account_id=account.id,
+            message_id="ai-disabled-001",
+            from_address="notice@example.com",
+            from_name="Unknown Platform",
+            to_addresses=["ai-disabled@example.com"],
+            subject="Please review this travel platform message",
+            body_text="This message has no rule-friendly order id and should not use email AI.",
+            received_at=datetime.utcnow(),
+            source_platform=None,
+            processing_status="pending",
+        )
+        db.add(message)
+        db.commit()
+
+        event = email_parser_service.parse_email_message(db, message.id)
+
+        assert event is not None
+        assert called is False
 
 
 def test_rezio_email_rules_extract_order_change() -> None:
@@ -1817,6 +1993,8 @@ def test_upload_can_use_ai_preprocess_when_switch_is_enabled(
         "/api/ai-preprocess-settings",
         json={
             "enabled": True,
+            "order_enabled": True,
+            "email_enabled": False,
             "provider": "openai",
             "model": "gpt-4o",
             "api_key": "fake-key",
@@ -1831,6 +2009,8 @@ def test_upload_can_use_ai_preprocess_when_switch_is_enabled(
         assert "sheet1" in workbook_preview
         assert runtime_config is not None
         assert runtime_config.enabled is True
+        assert runtime_config.order_enabled is True
+        assert runtime_config.email_enabled is False
         return AIPreprocessDecision(
             status="importable",
             summary="AI 宸茶瘑鍒瓧娈靛苟鍙鍏?",
@@ -2644,6 +2824,85 @@ def test_schema_compatibility_upgrade_adds_session_device_columns() -> None:
         assert "device_label" in columns
         assert "user_agent" in columns
         assert "ip_address" in columns
+    finally:
+        engine.dispose()
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_schema_compatibility_creates_ai_provider_configs_from_current_setting() -> None:
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    db_path = tmp_dir / "ai-provider-config-compatibility.db"
+    engine = create_engine(f"sqlite:///{db_path}", future=True)
+
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE ai_preprocess_settings (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        enabled BOOLEAN NOT NULL,
+                        provider VARCHAR(32) NOT NULL,
+                        model VARCHAR(64) NOT NULL,
+                        api_key TEXT,
+                        base_url TEXT,
+                        timeout_seconds INTEGER NOT NULL,
+                        skill_path TEXT NOT NULL,
+                        created_at DATETIME,
+                        updated_at DATETIME
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO ai_preprocess_settings (
+                        id,
+                        enabled,
+                        provider,
+                        model,
+                        api_key,
+                        base_url,
+                        timeout_seconds,
+                        skill_path,
+                        created_at,
+                        updated_at
+                    )
+                    VALUES (
+                        1,
+                        1,
+                        'DeepSeek',
+                        'deepseek-chat',
+                        'legacy-key',
+                        'https://legacy.example/v1',
+                        234,
+                        'memory/skill.md',
+                        CURRENT_TIMESTAMP,
+                        CURRENT_TIMESTAMP
+                    )
+                    """
+                )
+            )
+
+        ensure_compatible_schema(engine)
+
+        columns = {item["name"] for item in inspect(engine).get_columns("ai_preprocess_settings")}
+        with engine.begin() as conn:
+            provider_config = conn.execute(
+                text(
+                    """
+                    SELECT provider, api_key, base_url, timeout_seconds
+                    FROM ai_provider_configs
+                    WHERE provider = 'deepseek'
+                    """
+                )
+            ).mappings().one()
+        assert "order_enabled" in columns
+        assert "email_enabled" in columns
+        assert provider_config["api_key"] == "legacy-key"
+        assert provider_config["base_url"] == "https://legacy.example/v1"
+        assert provider_config["timeout_seconds"] == 234
     finally:
         engine.dispose()
         shutil.rmtree(tmp_dir, ignore_errors=True)

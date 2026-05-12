@@ -1,4 +1,4 @@
-from app.models.ai_preprocess_setting import AiModelOption, AiPreprocessSetting
+from app.models.ai_preprocess_setting import AiModelOption, AiPreprocessSetting, AiProviderConfig
 from app.models.audit_log import AuditLog
 from app.models.email_account import EmailAccount
 from app.models.email_event import EmailEvent
@@ -20,6 +20,7 @@ from app.models.user_session import UserSession
 
 __all__ = [
     "AiPreprocessSetting",
+    "AiProviderConfig",
     "AiModelOption",
     "AuditLog",
     "EmailAccount",

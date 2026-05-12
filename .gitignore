@@ -57,6 +57,9 @@ lerna-debug.log*
 /frontend/*orders*.xlsx
 /frontend/*invalid*.xlsx
 
+# Local test accounts
+/sample_data/test_accounts.md
+
 # Logs
 logs/
 *.log

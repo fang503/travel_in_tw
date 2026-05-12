@@ -336,7 +336,7 @@ def parse_email_message(db: Session, message_id: int) -> EmailEvent | None:
             or (parsed.event_type in {"order_change", "supplement"} and not parsed.changes)
         )
         runtime_config = get_effective_ai_runtime_config(db)
-        if should_try_ai and runtime_config.enabled and runtime_config.api_key:
+        if should_try_ai and runtime_config.email_enabled and runtime_config.api_key:
             try:
                 ai_parsed = extract_order_info_by_ai(platform, subject, body, runtime_config)
                 if ai_parsed.confidence > parsed.confidence:
