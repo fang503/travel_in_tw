@@ -330,16 +330,13 @@ def parse_email_message(db: Session, message_id: int) -> EmailEvent | None:
         platform = msg.source_platform
         body = msg.body_text or ""
         subject = msg.subject or ""
-        parsed = extract_order_info_by_rules(platform, subject, body)
-        should_try_ai = (
-            parsed.confidence < Decimal("0.60")
-            or (parsed.event_type in {"order_change", "supplement"} and not parsed.changes)
-        )
+        rules_parsed = extract_order_info_by_rules(platform, subject, body)
+        parsed = rules_parsed
         runtime_config = get_effective_ai_runtime_config(db)
-        if should_try_ai and runtime_config.email_enabled and runtime_config.api_key:
+        if runtime_config.email_enabled and runtime_config.api_key:
             try:
                 ai_parsed = extract_order_info_by_ai(platform, subject, body, runtime_config)
-                if ai_parsed.confidence > parsed.confidence:
+                if ai_parsed.confidence >= Decimal("0.60") or ai_parsed.confidence > rules_parsed.confidence:
                     parsed = ai_parsed
             except Exception as exc:
                 logger.warning("email_parser.ai_failed", extra={"message_id": message_id, "error": str(exc)})

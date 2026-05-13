@@ -1856,6 +1856,104 @@ def test_email_ai_fallback_uses_saved_ai_preprocess_settings(
         }
 
 
+def test_email_ai_skill_takes_priority_when_enabled(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    from decimal import Decimal
+
+    from app.db import session as db_session
+    from app.models.email_account import EmailAccount
+    from app.models.email_message import EmailMessage
+    from app.services import email_parser_service
+    from app.services.email_parser_service import ParsedEmailInfo
+
+    model_resp = client.post(
+        "/api/ai-model-options",
+        json={"provider": "openai", "model_id": "gpt-email-priority-test", "display_name": "GPT Email Priority Test"},
+        headers=auth_headers,
+    )
+    assert model_resp.status_code == 200
+
+    settings_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "order_enabled": False,
+            "email_enabled": True,
+            "provider": "openai",
+            "model": "gpt-email-priority-test",
+            "api_key": "db-email-key",
+            "timeout_seconds": 123,
+        },
+        headers=auth_headers,
+    )
+    assert settings_resp.status_code == 200
+
+    called = False
+
+    def fake_extract_order_info_by_ai(platform, subject, body, runtime_config):
+        nonlocal called
+        called = True
+        return ParsedEmailInfo(
+            platform="rezio",
+            order_id="AI-PRIORITY-001",
+            event_type="supplement",
+            changes={"remarks": "AI skill parsed first"},
+            confidence=Decimal("0.90"),
+            summary="AI skill priority result",
+        )
+
+    monkeypatch.setattr(email_parser_service, "extract_order_info_by_ai", fake_extract_order_info_by_ai)
+
+    with db_session.SessionLocal() as db:
+        account = EmailAccount(
+            email_address="ai-priority@example.com",
+            display_name="AI Priority",
+            provider="custom",
+            imap_host="imap.example.com",
+            imap_port=993,
+            imap_username="ai-priority@example.com",
+            imap_password_encrypted="placeholder",
+            smtp_host="smtp.example.com",
+            smtp_port=587,
+            smtp_username="ai-priority@example.com",
+            smtp_password_encrypted="placeholder",
+            sync_enabled=True,
+            sync_interval_minutes=30,
+        )
+        db.add(account)
+        db.flush()
+        message = EmailMessage(
+            email_account_id=account.id,
+            message_id="ai-priority-001",
+            from_address="notice@example.com",
+            from_name="Rezio",
+            to_addresses=["ai-priority@example.com"],
+            subject="Rezio 瑷傚柈淇敼閫氱煡",
+            body_text="\n".join(
+                [
+                    "瑷傚柈绶ㄨ櫉锛歊ULE-ORDER-001",
+                    "鏇存敼鏃ユ湡锛?026/06/18",
+                    "浜烘暩锛?",
+                ]
+            ),
+            received_at=datetime.utcnow(),
+            source_platform="rezio",
+            processing_status="pending",
+        )
+        db.add(message)
+        db.commit()
+
+        event = email_parser_service.parse_email_message(db, message.id)
+
+        assert event is not None
+        assert called is True
+        assert event.extracted_data["order_id"] == "AI-PRIORITY-001"
+        assert event.extracted_data["changes"] == {"remarks": "AI skill parsed first"}
+
+
 def test_email_ai_fallback_respects_email_switch(
     client: TestClient,
     auth_headers: dict[str, str],
@@ -2071,6 +2169,305 @@ def test_upload_can_use_ai_preprocess_when_switch_is_enabled(
     orders = orders_resp.json()
     assert len(orders) == 1
     assert orders[0]["platform_order_id"] == "AI-SKILL-001"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_upload_prefers_ai_skill_even_when_file_is_directly_importable(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    from app.services import import_preprocess_service
+
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "AI Priority Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 200
+    account_id = create_resp.json()["id"]
+
+    model_resp = client.post(
+        "/api/ai-model-options",
+        json={"provider": "openai", "model_id": "gpt-order-priority-test", "display_name": "GPT Order Priority Test"},
+        headers=auth_headers,
+    )
+    assert model_resp.status_code == 200
+
+    settings_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "order_enabled": True,
+            "email_enabled": False,
+            "provider": "openai",
+            "model": "gpt-order-priority-test",
+            "api_key": "fake-key",
+            "timeout_seconds": 300,
+        },
+        headers=auth_headers,
+    )
+    assert settings_resp.status_code == 200
+
+    called = False
+
+    def fake_ai_decision(platform, workbook_preview, runtime_config=None):
+        nonlocal called
+        called = True
+        assert platform == "KKday"
+        assert "sheet1" in workbook_preview
+        return AIPreprocessDecision(
+            status="importable",
+            summary="AI skill 优先解析订单文件",
+            detail_message="AI skill 已先于规则完成字段映射。",
+            sheets=[
+                AISheetDecision(
+                    sheet_name="sheet1",
+                    template="kkday",
+                    header_row_index=0,
+                    column_mapping={column: column for column in KKDAY_REQUIRED_COLUMNS},
+                )
+            ],
+        )
+
+    monkeypatch.setattr(import_preprocess_service, "get_ai_preprocess_decision", fake_ai_decision)
+
+    csv_content = (
+        ",".join(KKDAY_REQUIRED_COLUMNS)
+        + "\n"
+        + "AI-FIRST-001,confirmed,2026-05-20,2026-04-18 12:30,Airport pickup,2\n"
+    )
+    upload_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={
+            "file": (
+                "ai-first.csv",
+                csv_content.encode("utf-8"),
+                "text/csv",
+            )
+        },
+        headers=auth_headers,
+    )
+
+    assert upload_resp.status_code == 200
+    payload = upload_resp.json()
+    assert called is True
+    assert payload["analysis_status"] == "importable"
+    assert payload["transformed"] is True
+    assert payload["normalized_file_name"].endswith("__ai_normalized.xlsx")
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_ai_preprocess_preview_includes_workbook_profile(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    from app.services import import_preprocess_service
+
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "AI Profile Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 200
+    account_id = create_resp.json()["id"]
+
+    model_resp = client.post(
+        "/api/ai-model-options",
+        json={"provider": "openai", "model_id": "gpt-profile-test", "display_name": "GPT Profile Test"},
+        headers=auth_headers,
+    )
+    assert model_resp.status_code == 200
+
+    settings_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "order_enabled": True,
+            "email_enabled": False,
+            "provider": "openai",
+            "model": "gpt-profile-test",
+            "api_key": "fake-key",
+            "timeout_seconds": 300,
+        },
+        headers=auth_headers,
+    )
+    assert settings_resp.status_code == 200
+
+    def fake_ai_decision(platform, workbook_preview, runtime_config=None):
+        sheet_profile = workbook_preview["sheet1"]
+        assert sheet_profile["row_count"] == 4
+        assert sheet_profile["column_count"] == 6
+        assert sheet_profile["non_empty_range"]["first_row_index"] == 0
+        assert sheet_profile["preview_rows"][0][0] == "文件说明"
+        assert sheet_profile["candidate_header_rows"][0]["row_index"] == 1
+        assert sheet_profile["candidate_header_rows"][0]["next_sample_rows"][0][0] == "AI-PROFILE-001"
+        assert sheet_profile["tail_rows"]
+        return AIPreprocessDecision(
+            status="importable",
+            summary="AI 使用文件画像识别表头",
+            detail_message="AI 根据候选表头行完成映射。",
+            sheets=[
+                AISheetDecision(
+                    sheet_name="sheet1",
+                    template="kkday",
+                    header_row_index=1,
+                    confidence=0.96,
+                    column_mapping={column: column for column in KKDAY_REQUIRED_COLUMNS},
+                    field_evidence={
+                        column: {"source_header": column, "column_index": index, "reason": "表头完全匹配"}
+                        for index, column in enumerate(KKDAY_REQUIRED_COLUMNS)
+                    },
+                )
+            ],
+        )
+
+    monkeypatch.setattr(import_preprocess_service, "get_ai_preprocess_decision", fake_ai_decision)
+
+    csv_content = (
+        "文件说明,,,,,\n"
+        + ",".join(KKDAY_REQUIRED_COLUMNS)
+        + "\n"
+        + "AI-PROFILE-001,confirmed,2026-05-20,2026-04-18 12:30,Airport pickup,2\n"
+        + "AI-PROFILE-002,confirmed,2026-05-21,2026-04-19 12:30,Airport pickup,3\n"
+    )
+    upload_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("ai-profile.csv", csv_content.encode("utf-8"), "text/csv")},
+        headers=auth_headers,
+    )
+
+    assert upload_resp.status_code == 200
+    payload = upload_resp.json()
+    assert payload["analysis_status"] == "importable"
+    assert payload["transformed"] is True
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_ai_preprocess_retries_with_validation_feedback(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    from app.services import import_preprocess_service
+
+    tmp_dir = Path(tempfile.mkdtemp(dir=Path.cwd()))
+    import_dir = tmp_dir / "imports"
+    import_dir.mkdir()
+    create_resp = client.post(
+        "/api/platform-accounts",
+        json={
+            "name": "AI Retry Account",
+            "source_platform": "KKday",
+            "import_dir": str(import_dir),
+            "sync_interval_minutes": 60,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 200
+    account_id = create_resp.json()["id"]
+
+    model_resp = client.post(
+        "/api/ai-model-options",
+        json={"provider": "openai", "model_id": "gpt-retry-test", "display_name": "GPT Retry Test"},
+        headers=auth_headers,
+    )
+    assert model_resp.status_code == 200
+
+    settings_resp = client.put(
+        "/api/ai-preprocess-settings",
+        json={
+            "enabled": True,
+            "order_enabled": True,
+            "email_enabled": False,
+            "provider": "openai",
+            "model": "gpt-retry-test",
+            "api_key": "fake-key",
+            "timeout_seconds": 300,
+        },
+        headers=auth_headers,
+    )
+    assert settings_resp.status_code == 200
+
+    calls: list[dict | None] = []
+
+    def fake_ai_decision(platform, workbook_preview, runtime_config=None, validation_feedback=None):
+        calls.append(validation_feedback)
+        if validation_feedback is None:
+            return AIPreprocessDecision(
+                status="importable",
+                summary="AI 第一次映射",
+                detail_message="第一次误用了不存在的表头。",
+                sheets=[
+                    AISheetDecision(
+                        sheet_name="sheet1",
+                        template="kkday",
+                        header_row_index=0,
+                        column_mapping={
+                            **{column: column for column in KKDAY_REQUIRED_COLUMNS[:-1]},
+                            "missing_people": KKDAY_REQUIRED_COLUMNS[-1],
+                        },
+                    )
+                ],
+            )
+        assert "不存在的表头" in validation_feedback["validation_error"]
+        return AIPreprocessDecision(
+            status="importable",
+            summary="AI 第二次修正映射",
+            detail_message="AI 已根据系统反馈修正表头。",
+            sheets=[
+                AISheetDecision(
+                    sheet_name="sheet1",
+                    template="kkday",
+                    header_row_index=0,
+                    confidence=0.94,
+                    column_mapping={column: column for column in KKDAY_REQUIRED_COLUMNS},
+                    field_evidence={
+                        column: {"source_header": column, "column_index": index, "reason": "表头完全匹配"}
+                        for index, column in enumerate(KKDAY_REQUIRED_COLUMNS)
+                    },
+                )
+            ],
+        )
+
+    monkeypatch.setattr(import_preprocess_service, "get_ai_preprocess_decision", fake_ai_decision)
+
+    csv_content = (
+        ",".join(KKDAY_REQUIRED_COLUMNS)
+        + "\n"
+        + "AI-RETRY-001,confirmed,2026-05-20,2026-04-18 12:30,Airport pickup,2\n"
+    )
+    upload_resp = client.post(
+        f"/api/platform-accounts/{account_id}/upload-order-file",
+        files={"file": ("ai-retry.csv", csv_content.encode("utf-8"), "text/csv")},
+        headers=auth_headers,
+    )
+
+    assert upload_resp.status_code == 200
+    payload = upload_resp.json()
+    assert payload["analysis_status"] == "importable"
+    assert payload["transformed"] is True
+    assert len(calls) == 2
+    assert calls[0] is None
+    assert calls[1] is not None
+    assert payload["normalized_file_name"].endswith("__ai_normalized.xlsx")
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
 

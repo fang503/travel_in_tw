@@ -1,14 +1,22 @@
 from __future__ import annotations
 
 import re
+import inspect
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from openpyxl import load_workbook
 from sqlalchemy.orm import Session
 
-from app.services.ai_import_preprocess_service import build_workbook_preview, get_ai_preprocess_decision, is_ai_preprocess_enabled
+from app.services.ai_import_preprocess_service import (
+    AIPreprocessDecision,
+    AISheetDecision,
+    build_workbook_preview,
+    get_ai_preprocess_decision,
+    is_ai_preprocess_enabled,
+)
 from app.services.ai_preprocess_settings_service import AIImportRuntimeConfig, get_effective_ai_runtime_config
 from app.services.parsers import (
     KKDAY_REQUIRED_COLUMNS,
@@ -29,7 +37,10 @@ class ImportPreprocessResult:
     transformed: bool = False
 
 
-def analyze_import_file(
+AI_PREPROCESS_MAX_ATTEMPTS = 2
+
+
+def analyze_import_file_legacy(
     platform: str,
     file_path: Path,
     preprocessed_dir: Path,
@@ -91,6 +102,78 @@ def analyze_import_file(
                     f"AI 预处理结果：{ai_exc}",
                 ]
             ),
+        )
+
+
+def analyze_import_file(
+    platform: str,
+    file_path: Path,
+    preprocessed_dir: Path,
+    db: Session | None = None,
+) -> ImportPreprocessResult:
+    runtime_config = get_effective_ai_runtime_config(db)
+    ai_error_message: str | None = None
+    if is_ai_preprocess_enabled(runtime_config):
+        try:
+            ai_result = normalize_platform_file_with_ai(platform, file_path, preprocessed_dir, runtime_config)
+            parse_platform_file(platform, Path(ai_result.normalized_file_path))
+            return ai_result
+        except Exception as ai_exc:  # noqa: BLE001
+            ai_error_message = str(ai_exc)
+
+    try:
+        parse_platform_file(platform, file_path)
+        detail_lines = ["系统已完成自动识别，该文件可直接导入。"]
+        if ai_error_message:
+            detail_lines.append(f"AI skill 解析未采用：{ai_error_message}")
+        elif not is_ai_preprocess_enabled(runtime_config):
+            detail_lines.append("AI skill 订单解析未启用。")
+        return ImportPreprocessResult(
+            status="importable",
+            summary="文件结构符合导入要求，可直接导入",
+            detail_message="\n".join(detail_lines),
+        )
+    except Exception as direct_exc:  # noqa: BLE001
+        direct_message = str(direct_exc)
+
+    try:
+        normalized_path, normalization_notes = normalize_platform_file(platform, file_path, preprocessed_dir)
+        parse_platform_file(platform, normalized_path)
+        detail_lines = ["系统已通过规则预处理生成可导入版本。"]
+        if ai_error_message:
+            detail_lines.append(f"AI skill 解析未采用：{ai_error_message}")
+        elif not is_ai_preprocess_enabled(runtime_config):
+            detail_lines.append("AI skill 订单解析未启用。")
+        detail_lines.extend(
+            [
+                f"原始识别结果：{direct_message}",
+                normalization_notes,
+            ]
+        )
+        return ImportPreprocessResult(
+            status="importable",
+            summary="文件已通过规则预处理为可导入格式，请直接导入",
+            detail_message="\n".join(line for line in detail_lines if line),
+            normalized_file_path=str(normalized_path),
+            transformed=True,
+        )
+    except Exception as preprocess_exc:  # noqa: BLE001
+        detail_lines = []
+        if ai_error_message:
+            detail_lines.append(f"AI skill 解析结果：{ai_error_message}")
+        elif not is_ai_preprocess_enabled(runtime_config):
+            detail_lines.append("AI skill 订单解析未启用。")
+        detail_lines.extend(
+            [
+                "系统规则也无法将文件转换为可导入格式。",
+                f"原始识别结果：{direct_message}",
+                f"规则预处理结果：{preprocess_exc}",
+            ]
+        )
+        return ImportPreprocessResult(
+            status="unimportable",
+            summary="无法导入",
+            detail_message="\n".join(detail_lines),
         )
 
 
@@ -284,7 +367,7 @@ def build_normalized_frame_from_mapping(
     return result
 
 
-def normalize_platform_file_with_ai(
+def normalize_platform_file_with_ai_legacy(
     platform: str,
     file_path: Path,
     preprocessed_dir: Path,
@@ -324,6 +407,268 @@ def normalize_platform_file_with_ai(
         normalized_file_path=str(output_path),
         transformed=True,
     )
+
+
+def normalize_platform_file_with_ai(
+    platform: str,
+    file_path: Path,
+    preprocessed_dir: Path,
+    runtime_config: AIImportRuntimeConfig,
+) -> ImportPreprocessResult:
+    workbook = load_source_workbook(file_path)
+    workbook_preview = build_workbook_preview(workbook, runtime_config)
+    validation_feedback: dict[str, Any] | None = None
+    last_error: Exception | None = None
+    last_decision: AIPreprocessDecision | None = None
+
+    for attempt_index in range(AI_PREPROCESS_MAX_ATTEMPTS):
+        decision = request_ai_preprocess_decision(
+            platform=platform,
+            workbook_preview=workbook_preview,
+            runtime_config=runtime_config,
+            validation_feedback=validation_feedback,
+        )
+        last_decision = decision
+        try:
+            return write_ai_normalized_workbook(
+                file_path=file_path,
+                preprocessed_dir=preprocessed_dir,
+                workbook=workbook,
+                decision=decision,
+                retry_count=attempt_index,
+            )
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            if attempt_index >= AI_PREPROCESS_MAX_ATTEMPTS - 1:
+                break
+            validation_feedback = build_ai_validation_feedback(decision, exc)
+
+    if last_error:
+        message = str(last_error)
+        if last_decision and (last_decision.detail_message or last_decision.summary):
+            message = f"{last_decision.detail_message or last_decision.summary}\n{message}"
+        raise ValueError(message)
+    raise ValueError("AI 未返回可用于订单文件解析的结果")
+
+
+def request_ai_preprocess_decision(
+    *,
+    platform: str,
+    workbook_preview: dict[str, Any],
+    runtime_config: AIImportRuntimeConfig,
+    validation_feedback: dict[str, Any] | None = None,
+) -> AIPreprocessDecision:
+    parameters = inspect.signature(get_ai_preprocess_decision).parameters
+    supports_feedback = "validation_feedback" in parameters or any(
+        parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters.values()
+    )
+    if supports_feedback:
+        return get_ai_preprocess_decision(platform, workbook_preview, runtime_config, validation_feedback)
+    if validation_feedback is not None:
+        raise ValueError("AI 订单解析函数不支持接收系统校验反馈，无法执行纠错重试")
+    return get_ai_preprocess_decision(platform, workbook_preview, runtime_config)
+
+
+def write_ai_normalized_workbook(
+    *,
+    file_path: Path,
+    preprocessed_dir: Path,
+    workbook: dict[str, pd.DataFrame],
+    decision: AIPreprocessDecision,
+    retry_count: int,
+) -> ImportPreprocessResult:
+    if decision.status != "importable":
+        raise ValueError(decision.detail_message or decision.summary or "AI 判断该文件无法导入")
+    if not decision.sheets:
+        raise ValueError("AI 未返回可用的工作表映射")
+
+    preprocessed_dir.mkdir(parents=True, exist_ok=True)
+    output_path = preprocessed_dir / f"{file_path.stem}__ai_normalized.xlsx"
+    quality_notes: list[str] = []
+    sheets_to_write: list[tuple[str, pd.DataFrame]] = []
+    for sheet in decision.sheets:
+        raw_df, required_columns = validate_ai_sheet_decision(sheet, workbook)
+        normalized_frame = build_normalized_frame_from_mapping(
+            raw_df=raw_df,
+            header_row_index=sheet.header_row_index,
+            column_mapping=sheet.column_mapping,
+            required_columns=required_columns,
+        )
+        quality_report = evaluate_normalized_frame_quality(normalized_frame, required_columns)
+        quality_notes.append(format_quality_report(sheet, quality_report))
+        sheets_to_write.append((sheet.template[:31], normalized_frame))
+
+    with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
+        for sheet_name, normalized_frame in sheets_to_write:
+            normalized_frame.to_excel(writer, index=False, sheet_name=sheet_name)
+
+    detail_lines = [decision.detail_message or "AI 已完成字段映射与标准化处理。"]
+    detail_lines.extend(quality_notes)
+    if retry_count:
+        detail_lines.append(f"AI skill 已根据系统校验反馈完成 {retry_count} 次纠错重试。")
+
+    return ImportPreprocessResult(
+        status="importable",
+        summary=decision.summary or "文件已通过 AI 预处理为可导入格式",
+        detail_message="\n".join(line for line in detail_lines if line),
+        normalized_file_path=str(output_path),
+        transformed=True,
+    )
+
+
+def validate_ai_sheet_decision(
+    sheet: AISheetDecision,
+    workbook: dict[str, pd.DataFrame],
+) -> tuple[pd.DataFrame, list[str]]:
+    if sheet.sheet_name not in workbook:
+        raise ValueError(f"AI 返回了不存在的工作表：{sheet.sheet_name}")
+    raw_df = workbook[sheet.sheet_name]
+    if sheet.header_row_index < 0 or sheet.header_row_index >= len(raw_df.index):
+        raise ValueError(f"AI 返回的表头行超出工作表范围：{sheet.sheet_name} / {sheet.header_row_index}")
+    required_columns = get_required_columns_by_template(sheet.template)
+    validate_ai_column_mapping(sheet, raw_df, required_columns)
+    return raw_df, required_columns
+
+
+def validate_ai_column_mapping(
+    sheet: AISheetDecision,
+    raw_df: pd.DataFrame,
+    required_columns: list[str],
+) -> None:
+    header_values = [to_text(value) for value in raw_df.iloc[sheet.header_row_index].tolist()]
+    available_headers = {value for value in header_values if value}
+    missing_sources = [source for source in sheet.column_mapping if source not in available_headers]
+    if missing_sources:
+        raise ValueError(f"AI 映射了源文件不存在的表头：{', '.join(missing_sources)}")
+
+    unknown_targets = sorted({target for target in sheet.column_mapping.values() if target not in required_columns})
+    if unknown_targets:
+        raise ValueError(f"AI 映射了非当前模板字段：{', '.join(unknown_targets)}")
+
+    target_to_sources: dict[str, list[str]] = {}
+    for source, target in sheet.column_mapping.items():
+        target_to_sources.setdefault(target, []).append(source)
+    duplicated_targets = {target: sources for target, sources in target_to_sources.items() if len(sources) > 1}
+    if duplicated_targets:
+        details = "; ".join(f"{target}: {', '.join(sources)}" for target, sources in duplicated_targets.items())
+        raise ValueError(f"AI 字段映射存在重复目标字段：{details}")
+
+    mapped_targets = set(sheet.column_mapping.values())
+    missing_required = [column for column in required_columns if column not in mapped_targets]
+    if missing_required:
+        raise ValueError(f"AI 字段映射缺少必填字段：{', '.join(missing_required)}")
+
+    validate_ai_field_evidence(sheet, header_values, required_columns)
+
+
+def validate_ai_field_evidence(
+    sheet: AISheetDecision,
+    header_values: list[str],
+    required_columns: list[str],
+) -> None:
+    if not sheet.field_evidence:
+        return
+    header_positions = {header: index for index, header in enumerate(header_values) if header}
+    missing_evidence = [target for target in required_columns if target not in sheet.field_evidence]
+    if missing_evidence:
+        raise ValueError(f"AI 字段证据缺少必填字段：{', '.join(missing_evidence)}")
+    for target, evidence in sheet.field_evidence.items():
+        if target not in required_columns:
+            raise ValueError(f"AI 字段证据包含非当前模板字段：{target}")
+        if not isinstance(evidence, dict):
+            raise ValueError(f"AI 字段证据格式无效：{target}")
+        source_header = to_text(evidence.get("source_header"))
+        if source_header and source_header not in sheet.column_mapping:
+            raise ValueError(f"AI 字段证据引用了未映射的源表头：{source_header}")
+        if source_header and header_positions.get(source_header) is not None:
+            column_index = evidence.get("column_index")
+            if column_index is not None and int(column_index) != header_positions[source_header]:
+                raise ValueError(f"AI 字段证据列号与源表头不一致：{source_header}")
+
+
+def evaluate_normalized_frame_quality(
+    normalized_frame: pd.DataFrame,
+    required_columns: list[str],
+) -> dict[str, Any]:
+    data_frame = normalized_frame.replace("", pd.NA).dropna(how="all")
+    row_count = int(len(data_frame.index))
+    if row_count == 0:
+        raise ValueError("AI 标准化后没有可导入的数据行")
+
+    column_rates = {
+        column: calculate_non_empty_rate(data_frame[column]) if column in data_frame.columns else 0.0
+        for column in required_columns
+    }
+    critical_columns = get_quality_critical_columns(required_columns)
+    missing_critical = [column for column in critical_columns if column_rates.get(column, 0.0) <= 0.0]
+    if missing_critical:
+        raise ValueError(f"AI 标准化后的关键字段没有有效值：{', '.join(missing_critical)}")
+
+    weak_columns = [
+        column
+        for column in critical_columns
+        if row_count >= 3 and 0.0 < column_rates.get(column, 0.0) < 0.5
+    ]
+    if weak_columns:
+        raise ValueError(f"AI 标准化后的关键字段有效值比例过低：{', '.join(weak_columns)}")
+
+    average_required_rate = sum(column_rates.values()) / max(len(required_columns), 1)
+    if row_count >= 3 and average_required_rate < 0.35:
+        raise ValueError(f"AI 标准化后的必填字段平均有效率过低：{average_required_rate:.0%}")
+
+    return {
+        "row_count": row_count,
+        "column_rates": column_rates,
+        "average_required_rate": average_required_rate,
+    }
+
+
+def calculate_non_empty_rate(series: pd.Series) -> float:
+    values = series.map(to_text)
+    if len(values.index) == 0:
+        return 0.0
+    non_empty_count = int((values != "").sum())
+    return non_empty_count / len(values.index)
+
+
+def get_quality_critical_columns(required_columns: list[str]) -> list[str]:
+    if required_columns == KKDAY_REQUIRED_COLUMNS:
+        return [required_columns[0], required_columns[2], required_columns[4]]
+    if required_columns == KLOOK_REQUIRED_COLUMNS:
+        return [required_columns[2], required_columns[1], required_columns[3]]
+    if required_columns == REZIO_SALES_REQUIRED_COLUMNS:
+        return [required_columns[2], required_columns[1], required_columns[4]]
+    if required_columns == REZIO_TRAVELLER_REQUIRED_COLUMNS:
+        return [required_columns[2], required_columns[1], required_columns[4], required_columns[6]]
+    return required_columns[: min(3, len(required_columns))]
+
+
+def format_quality_report(sheet: AISheetDecision, quality_report: dict[str, Any]) -> str:
+    return (
+        f"AI 质量校验：{sheet.sheet_name}/{sheet.template} "
+        f"有效数据 {quality_report['row_count']} 行，"
+        f"必填字段平均有效率 {quality_report['average_required_rate']:.0%}。"
+    )
+
+
+def build_ai_validation_feedback(decision: AIPreprocessDecision, error: Exception) -> dict[str, Any]:
+    return {
+        "previous_status": decision.status,
+        "previous_summary": decision.summary,
+        "previous_sheets": [
+            {
+                "sheet_name": sheet.sheet_name,
+                "template": sheet.template,
+                "header_row_index": sheet.header_row_index,
+                "column_mapping": sheet.column_mapping,
+                "field_evidence": sheet.field_evidence,
+                "confidence": sheet.confidence,
+            }
+            for sheet in decision.sheets
+        ],
+        "validation_error": str(error),
+        "instruction": "只修正工作表、表头行、字段映射和字段证据，不要编造源文件中不存在的列。",
+    }
 
 
 def get_required_columns_by_template(template: str) -> list[str]:
