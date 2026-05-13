@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Date, DateTime, Integer, MetaData, String, Table, Text, UniqueConstraint, inspect, text
+from sqlalchemy import Boolean, Column, Date, DateTime, Integer, JSON, MetaData, String, Table, Text, UniqueConstraint, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.schema import CreateColumn
 
@@ -78,6 +78,32 @@ AI_PROVIDER_CONFIGS_TABLE = Table(
     Column("created_at", DateTime, nullable=True),
     Column("updated_at", DateTime, nullable=True),
     UniqueConstraint("provider", name="uq_ai_provider_configs_provider"),
+)
+
+AI_USAGE_RECORDS_TABLE = Table(
+    "ai_usage_records",
+    MetaData(),
+    Column("id", Integer, primary_key=True),
+    Column("feature", String(64), nullable=False, index=True),
+    Column("operation_id", String(64), nullable=False, index=True),
+    Column("attempt", Integer, nullable=False, default=1),
+    Column("provider", String(32), nullable=False, index=True),
+    Column("model", String(128), nullable=False, index=True),
+    Column("status", String(16), nullable=False, index=True),
+    Column("is_accepted", Boolean, nullable=True),
+    Column("usage_available", Boolean, nullable=False, default=False),
+    Column("prompt_tokens", Integer, nullable=True),
+    Column("completion_tokens", Integer, nullable=True),
+    Column("total_tokens", Integer, nullable=True),
+    Column("latency_ms", Integer, nullable=True),
+    Column("error_type", String(128), nullable=True),
+    Column("error_message", Text, nullable=True),
+    Column("request_ref_type", String(64), nullable=True),
+    Column("request_ref_id", String(128), nullable=True),
+    Column("input_summary", Text, nullable=True),
+    Column("output_summary", Text, nullable=True),
+    Column("metadata_json", JSON, nullable=True),
+    Column("created_at", DateTime, nullable=True, index=True),
 )
 
 LEGACY_IMPORT_BATCH_PATH_KEY_NAME = "uq_import_batch_account_file_path"
@@ -318,6 +344,7 @@ def ensure_compatible_schema(engine: Engine) -> None:
             )
 
         AI_PROVIDER_CONFIGS_TABLE.create(bind=conn, checkfirst=True)
+        AI_USAGE_RECORDS_TABLE.create(bind=conn, checkfirst=True)
 
         if "users" in table_names:
             user_columns = {column["name"] for column in inspector.get_columns("users")}

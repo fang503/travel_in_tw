@@ -13,8 +13,37 @@ from sqlalchemy import create_engine, inspect, select, text
 
 from app.services.ai_import_preprocess_service import AIPreprocessDecision, AISheetDecision
 from app.services.ai_preprocess_settings_service import get_effective_ai_runtime_config, resolve_ai_base_url
+from app.services.ai_usage_service import record_ai_completion, update_ai_usage_acceptance
 from app.db.schema import ensure_compatible_schema
 from app.services.parsers import KKDAY_REQUIRED_COLUMNS
+
+
+class FakeCompletionUsage:
+    def __init__(self, prompt_tokens: int, completion_tokens: int, total_tokens: int) -> None:
+        self.prompt_tokens = prompt_tokens
+        self.completion_tokens = completion_tokens
+        self.total_tokens = total_tokens
+
+
+class FakeCompletion:
+    def __init__(self, prompt_tokens: int, completion_tokens: int, total_tokens: int) -> None:
+        self.usage = FakeCompletionUsage(prompt_tokens, completion_tokens, total_tokens)
+
+
+class FakeMessage:
+    def __init__(self, content: str | None) -> None:
+        self.content = content
+
+
+class FakeChoice:
+    def __init__(self, content: str | None) -> None:
+        self.message = FakeMessage(content)
+
+
+class FakeChatCompletion(FakeCompletion):
+    def __init__(self, content: str | None, prompt_tokens: int = 100, completion_tokens: int = 20) -> None:
+        super().__init__(prompt_tokens, completion_tokens, prompt_tokens + completion_tokens)
+        self.choices = [FakeChoice(content)]
 
 
 def login_as(client: TestClient, username: str, password: str) -> dict[str, str]:
@@ -1741,6 +1770,172 @@ def test_ai_provider_base_urls_cover_common_vendors() -> None:
     assert resolve_ai_base_url("minimax", None) == "https://api.minimax.io/v1"
     assert resolve_ai_base_url("qwen", None) == "https://dashscope.aliyuncs.com/compatible-mode/v1"
     assert resolve_ai_base_url("deepseek", "https://custom.example/v1") == "https://custom.example/v1"
+
+
+def test_ai_preprocess_decision_request_passes_usage_context_as_kwargs(monkeypatch) -> None:
+    from app.services import import_preprocess_service
+    from app.services.ai_preprocess_settings_service import AIImportRuntimeConfig
+
+    captured_kwargs: dict[str, object] = {}
+
+    def fake_ai_decision(platform, workbook_preview, runtime_config=None, validation_feedback=None, **kwargs):
+        captured_kwargs.update(kwargs)
+        return AIPreprocessDecision(status="importable", summary="", detail_message="", sheets=[])
+
+    monkeypatch.setattr(import_preprocess_service, "get_ai_preprocess_decision", fake_ai_decision)
+
+    runtime_config = AIImportRuntimeConfig(
+        enabled=True,
+        order_enabled=True,
+        email_enabled=False,
+        provider="openai",
+        model="gpt-4o",
+        api_key="fake-key",
+        base_url=None,
+        timeout_seconds=300,
+        skill_path="backend/app/skills/import_preprocess_openai_skill.md",
+        preview_rows=12,
+        preview_columns=16,
+    )
+
+    import_preprocess_service.request_ai_preprocess_decision(
+        platform="KKday",
+        workbook_preview={"sheet1": {"preview_rows": []}},
+        runtime_config=runtime_config,
+        validation_feedback={"validation_error": "retry"},
+        operation_id="usage-operation-kwargs",
+        attempt=2,
+        request_ref_type="import_file",
+        request_ref_id="file-001",
+    )
+
+    assert captured_kwargs == {
+        "operation_id": "usage-operation-kwargs",
+        "attempt": 2,
+        "request_ref_type": "import_file",
+        "request_ref_id": "file-001",
+    }
+
+
+def test_ai_usage_records_and_summary_api(client: TestClient, auth_headers: dict[str, str]) -> None:
+    record_ai_completion(
+        lambda: FakeCompletion(prompt_tokens=100, completion_tokens=30, total_tokens=130),
+        feature="order_import_preprocess",
+        provider="openai",
+        model="gpt-4o",
+        operation_id="usage-order-001",
+        attempt=1,
+        request_ref_type="import_file",
+        request_ref_id="file-001",
+    )
+    update_ai_usage_acceptance("usage-order-001", attempt=1, is_accepted=True, output_summary="accepted")
+
+    try:
+        record_ai_completion(
+            lambda: (_ for _ in ()).throw(RuntimeError("provider timeout")),
+            feature="email_parse",
+            provider="openai",
+            model="gpt-4o",
+            operation_id="usage-email-001",
+            attempt=1,
+            request_ref_type="email_message",
+            request_ref_id=7,
+        )
+    except RuntimeError:
+        pass
+
+    summary_resp = client.get("/api/ai-usage/summary", headers=auth_headers)
+    assert summary_resp.status_code == 200
+    summary = summary_resp.json()
+    assert summary["total_calls"] == 2
+    assert summary["success_calls"] == 1
+    assert summary["failed_calls"] == 1
+    assert summary["accepted_calls"] == 1
+    assert summary["prompt_tokens"] == 100
+    assert summary["completion_tokens"] == 30
+    assert summary["total_tokens"] == 130
+    assert summary["usage_available_calls"] == 1
+    assert {item["key"] for item in summary["by_feature"]} == {"email_parse", "order_import_preprocess"}
+    assert summary["by_model"][0]["key"] == "openai/gpt-4o"
+    assert summary["by_model"][0]["total_calls"] == 2
+    assert summary["by_day"][0]["total_calls"] == 2
+    assert summary["top_errors"][0]["error_type"] == "RuntimeError"
+
+    order_summary_resp = client.get(
+        "/api/ai-usage/summary",
+        params={"feature": "order_import_preprocess"},
+        headers=auth_headers,
+    )
+    assert order_summary_resp.status_code == 200
+    order_summary = order_summary_resp.json()
+    assert order_summary["total_calls"] == 1
+    assert order_summary["accepted_calls"] == 1
+    assert order_summary["total_tokens"] == 130
+
+    records_resp = client.get("/api/ai-usage/records", headers=auth_headers)
+    assert records_resp.status_code == 200
+    records = records_resp.json()
+    assert len(records) == 2
+    assert records[0]["feature"] in {"email_parse", "order_import_preprocess"}
+    assert any(record["request_ref_type"] == "email_message" and record["status"] == "failed" for record in records)
+
+
+def test_ai_usage_marks_unparseable_model_output_as_not_accepted(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    from app.services import ai_import_preprocess_service
+    from app.services.ai_preprocess_settings_service import AIImportRuntimeConfig
+
+    class FakeChatCompletions:
+        def create(self, **kwargs):
+            return FakeChatCompletion(content="not-json", prompt_tokens=40, completion_tokens=7)
+
+    class FakeClient:
+        def __init__(self, **kwargs) -> None:
+            self.chat = type("Chat", (), {"completions": FakeChatCompletions()})()
+
+    monkeypatch.setattr(ai_import_preprocess_service, "OpenAI", FakeClient)
+
+    runtime_config = AIImportRuntimeConfig(
+        enabled=True,
+        order_enabled=True,
+        email_enabled=False,
+        provider="openai",
+        model="gpt-usage-test",
+        api_key="fake-key",
+        base_url=None,
+        timeout_seconds=300,
+        skill_path=str(Path("backend/app/skills/import_preprocess_openai_skill.md").resolve()),
+        preview_rows=12,
+        preview_columns=16,
+    )
+
+    try:
+        ai_import_preprocess_service.get_ai_preprocess_decision(
+            "KKday",
+            {"sheet1": {"preview_rows": [["header"]]}},
+            runtime_config,
+            operation_id="usage-unparseable-001",
+            attempt=1,
+        )
+    except Exception:
+        pass
+
+    records_resp = client.get(
+        "/api/ai-usage/records",
+        params={"model": "gpt-usage-test"},
+        headers=auth_headers,
+    )
+    assert records_resp.status_code == 200
+    records = records_resp.json()
+    assert len(records) == 1
+    assert records[0]["status"] == "success"
+    assert records[0]["is_accepted"] is False
+    assert records[0]["prompt_tokens"] == 40
+    assert records[0]["completion_tokens"] == 7
+    assert records[0]["total_tokens"] == 47
 
 
 def test_email_ai_fallback_uses_saved_ai_preprocess_settings(

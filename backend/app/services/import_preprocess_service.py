@@ -18,6 +18,7 @@ from app.services.ai_import_preprocess_service import (
     is_ai_preprocess_enabled,
 )
 from app.services.ai_preprocess_settings_service import AIImportRuntimeConfig, get_effective_ai_runtime_config
+from app.services.ai_usage_service import create_ai_operation_id, update_ai_usage_acceptance
 from app.services.parsers import (
     KKDAY_REQUIRED_COLUMNS,
     KLOOK_REQUIRED_COLUMNS,
@@ -417,6 +418,7 @@ def normalize_platform_file_with_ai(
 ) -> ImportPreprocessResult:
     workbook = load_source_workbook(file_path)
     workbook_preview = build_workbook_preview(workbook, runtime_config)
+    operation_id = create_ai_operation_id()
     validation_feedback: dict[str, Any] | None = None
     last_error: Exception | None = None
     last_decision: AIPreprocessDecision | None = None
@@ -427,18 +429,35 @@ def normalize_platform_file_with_ai(
             workbook_preview=workbook_preview,
             runtime_config=runtime_config,
             validation_feedback=validation_feedback,
+            operation_id=operation_id,
+            attempt=attempt_index + 1,
+            request_ref_type="import_file",
+            request_ref_id=str(file_path),
         )
         last_decision = decision
         try:
-            return write_ai_normalized_workbook(
+            result = write_ai_normalized_workbook(
                 file_path=file_path,
                 preprocessed_dir=preprocessed_dir,
                 workbook=workbook,
                 decision=decision,
                 retry_count=attempt_index,
             )
+            update_ai_usage_acceptance(
+                operation_id,
+                attempt=attempt_index + 1,
+                is_accepted=True,
+                output_summary=result.summary,
+            )
+            return result
         except Exception as exc:  # noqa: BLE001
             last_error = exc
+            update_ai_usage_acceptance(
+                operation_id,
+                attempt=attempt_index + 1,
+                is_accepted=False,
+                output_summary=str(exc),
+            )
             if attempt_index >= AI_PREPROCESS_MAX_ATTEMPTS - 1:
                 break
             validation_feedback = build_ai_validation_feedback(decision, exc)
@@ -457,12 +476,25 @@ def request_ai_preprocess_decision(
     workbook_preview: dict[str, Any],
     runtime_config: AIImportRuntimeConfig,
     validation_feedback: dict[str, Any] | None = None,
+    operation_id: str | None = None,
+    attempt: int = 1,
+    request_ref_type: str | None = None,
+    request_ref_id: str | int | None = None,
 ) -> AIPreprocessDecision:
     parameters = inspect.signature(get_ai_preprocess_decision).parameters
-    supports_feedback = "validation_feedback" in parameters or any(
-        parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters.values()
-    )
-    if supports_feedback:
+    supports_kwargs = any(parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters.values())
+    if supports_kwargs or "request_ref_id" in parameters:
+        return get_ai_preprocess_decision(
+            platform,
+            workbook_preview,
+            runtime_config,
+            validation_feedback,
+            operation_id=operation_id,
+            attempt=attempt,
+            request_ref_type=request_ref_type,
+            request_ref_id=request_ref_id,
+        )
+    if supports_kwargs or "validation_feedback" in parameters:
         return get_ai_preprocess_decision(platform, workbook_preview, runtime_config, validation_feedback)
     if validation_feedback is not None:
         raise ValueError("AI 订单解析函数不支持接收系统校验反馈，无法执行纠错重试")

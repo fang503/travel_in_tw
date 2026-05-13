@@ -1,5 +1,5 @@
 import tempfile
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile
@@ -28,6 +28,7 @@ from app.schemas.ai_preprocess_setting import (
     AiPreprocessSettingRead,
     AiPreprocessSettingUpdate,
 )
+from app.schemas.ai_usage import AiUsageRecordRead, AiUsageSummaryResponse
 from app.schemas.auth import (
     AuthUserRead,
     ChangePasswordRequest,
@@ -57,6 +58,7 @@ from app.services.ai_preprocess_settings_service import (
     update_ai_model_option,
     update_ai_preprocess_setting,
 )
+from app.services.ai_usage_service import get_ai_usage_summary, list_ai_usage_records, parse_usage_datetime
 from app.services.auth_service import (
     authenticate_user,
     change_password,
@@ -267,6 +269,56 @@ def delete_ai_model_option_route(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"ok": True}
+
+
+@protected_router.get("/ai-usage/summary", response_model=AiUsageSummaryResponse)
+def get_ai_usage_summary_route(
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    feature: str | None = None,
+    provider: str | None = None,
+    model: str | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
+) -> AiUsageSummaryResponse:
+    resolved_start_at = start_at or parse_usage_datetime(start_date)
+    resolved_end_at = end_at or parse_usage_datetime(end_date, end_of_day=True)
+    return get_ai_usage_summary(
+        db,
+        start_at=resolved_start_at,
+        end_at=resolved_end_at,
+        feature=feature,
+        provider=provider,
+        model=model,
+    )
+
+
+@protected_router.get("/ai-usage/records", response_model=list[AiUsageRecordRead])
+def get_ai_usage_records_route(
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    feature: str | None = None,
+    provider: str | None = None,
+    model: str | None = None,
+    limit: int = Query(default=100, ge=1, le=1000),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission(PERMISSION_AI_PREPROCESS_MANAGE)),
+) -> list[AiUsageRecordRead]:
+    resolved_start_at = start_at or parse_usage_datetime(start_date)
+    resolved_end_at = end_at or parse_usage_datetime(end_date, end_of_day=True)
+    return list_ai_usage_records(
+        db,
+        start_at=resolved_start_at,
+        end_at=resolved_end_at,
+        feature=feature,
+        provider=provider,
+        model=model,
+        limit=limit,
+    )
 
 
 @protected_router.post("/platform-accounts", response_model=PlatformAccountRead)

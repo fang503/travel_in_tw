@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import inspect
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -19,6 +20,12 @@ from app.services.ai_preprocess_settings_service import (
     get_effective_ai_runtime_config,
     normalize_ai_provider,
     resolve_ai_base_url,
+)
+from app.services.ai_usage_service import (
+    AI_FEATURE_EMAIL_PARSE,
+    create_ai_operation_id,
+    record_ai_completion,
+    update_ai_usage_acceptance,
 )
 
 logger = get_logger(__name__)
@@ -260,11 +267,14 @@ def extract_first_line_text(text: str, patterns: list[re.Pattern[str]]) -> str |
     return value.splitlines()[0].strip(" 　;；,，。")[:255] or None
 
 
-def extract_order_info_by_ai(
+def extract_order_info_by_ai_raw(
     platform: str | None,
     subject: str,
     body: str,
     runtime_config: AIImportRuntimeConfig,
+    operation_id: str | None = None,
+    request_ref_type: str | None = None,
+    request_ref_id: str | int | None = None,
 ) -> ParsedEmailInfo:
     try:
         from openai import OpenAI
@@ -288,13 +298,23 @@ def extract_order_info_by_ai(
         "subject": subject[:500],
         "body": body[:3000],
     }
-    completion = client.chat.completions.create(
+    completion = record_ai_completion(
+        lambda: client.chat.completions.create(
+            model=runtime_config.model,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "developer", "content": skill_prompt},
+                {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+            ],
+        ),
+        feature=AI_FEATURE_EMAIL_PARSE,
+        provider=runtime_config.provider,
         model=runtime_config.model,
-        response_format={"type": "json_object"},
-        messages=[
-            {"role": "developer", "content": skill_prompt},
-            {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
-        ],
+        operation_id=operation_id,
+        attempt=1,
+        request_ref_type=request_ref_type,
+        request_ref_id=request_ref_id,
+        input_summary=f"platform={platform or 'unknown'}, subject_length={len(subject)}, body_length={len(body)}",
     )
     content = completion.choices[0].message.content if completion.choices else None
     if not content:
@@ -308,6 +328,61 @@ def extract_order_info_by_ai(
         confidence=Decimal(str(payload.get("confidence", "0.50"))),
         summary=payload.get("summary", ""),
     )
+
+
+def extract_order_info_by_ai(
+    platform: str | None,
+    subject: str,
+    body: str,
+    runtime_config: AIImportRuntimeConfig,
+    operation_id: str | None = None,
+    request_ref_type: str | None = None,
+    request_ref_id: str | int | None = None,
+) -> ParsedEmailInfo:
+    resolved_operation_id = operation_id or create_ai_operation_id()
+    try:
+        return extract_order_info_by_ai_raw(
+            platform,
+            subject,
+            body,
+            runtime_config,
+            operation_id=resolved_operation_id,
+            request_ref_type=request_ref_type,
+            request_ref_id=request_ref_id,
+        )
+    except Exception as exc:
+        update_ai_usage_acceptance(
+            resolved_operation_id,
+            attempt=1,
+            is_accepted=False,
+            output_summary=f"AI output rejected by system parser: {exc}",
+        )
+        raise
+
+
+def request_email_ai_parse(
+    platform: str | None,
+    subject: str,
+    body: str,
+    runtime_config: AIImportRuntimeConfig,
+    *,
+    operation_id: str,
+    request_ref_type: str,
+    request_ref_id: str | int,
+) -> ParsedEmailInfo:
+    parameters = inspect.signature(extract_order_info_by_ai).parameters
+    supports_kwargs = any(parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters.values())
+    if supports_kwargs or "request_ref_id" in parameters:
+        return extract_order_info_by_ai(
+            platform,
+            subject,
+            body,
+            runtime_config,
+            operation_id=operation_id,
+            request_ref_type=request_ref_type,
+            request_ref_id=request_ref_id,
+        )
+    return extract_order_info_by_ai(platform, subject, body, runtime_config)
 
 
 def parse_email_message(db: Session, message_id: int) -> EmailEvent | None:
@@ -334,10 +409,32 @@ def parse_email_message(db: Session, message_id: int) -> EmailEvent | None:
         parsed = rules_parsed
         runtime_config = get_effective_ai_runtime_config(db)
         if runtime_config.email_enabled and runtime_config.api_key:
+            ai_operation_id = create_ai_operation_id()
             try:
-                ai_parsed = extract_order_info_by_ai(platform, subject, body, runtime_config)
+                ai_parsed = request_email_ai_parse(
+                    platform,
+                    subject,
+                    body,
+                    runtime_config,
+                    operation_id=ai_operation_id,
+                    request_ref_type="email_message",
+                    request_ref_id=message_id,
+                )
                 if ai_parsed.confidence >= Decimal("0.60") or ai_parsed.confidence > rules_parsed.confidence:
                     parsed = ai_parsed
+                    update_ai_usage_acceptance(
+                        ai_operation_id,
+                        attempt=1,
+                        is_accepted=True,
+                        output_summary=ai_parsed.summary,
+                    )
+                else:
+                    update_ai_usage_acceptance(
+                        ai_operation_id,
+                        attempt=1,
+                        is_accepted=False,
+                        output_summary=ai_parsed.summary,
+                    )
             except Exception as exc:
                 logger.warning("email_parser.ai_failed", extra={"message_id": message_id, "error": str(exc)})
         event = EmailEvent(

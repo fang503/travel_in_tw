@@ -11,6 +11,12 @@ from app.services.ai_preprocess_settings_service import (
     normalize_ai_provider,
     resolve_ai_base_url,
 )
+from app.services.ai_usage_service import (
+    AI_FEATURE_ORDER_IMPORT_PREPROCESS,
+    create_ai_operation_id,
+    record_ai_completion,
+    update_ai_usage_acceptance,
+)
 
 try:
     from openai import OpenAI
@@ -41,13 +47,18 @@ def is_ai_preprocess_enabled(runtime_config: AIImportRuntimeConfig | None = None
     return config.order_enabled
 
 
-def get_ai_preprocess_decision(
+def get_ai_preprocess_decision_raw(
     platform: str,
     workbook_preview: dict[str, Any],
     runtime_config: AIImportRuntimeConfig | None = None,
     validation_feedback: dict[str, Any] | None = None,
+    operation_id: str | None = None,
+    attempt: int = 1,
+    request_ref_type: str | None = None,
+    request_ref_id: str | int | None = None,
 ) -> AIPreprocessDecision:
     config = runtime_config or get_effective_ai_runtime_config()
+    resolved_operation_id = operation_id or create_ai_operation_id()
     if not config.order_enabled:
         raise ValueError("AI 预处理开关未启用")
     provider = normalize_ai_provider(config.provider)
@@ -71,13 +82,24 @@ def get_ai_preprocess_decision(
     }
     if validation_feedback:
         user_payload["validation_feedback"] = validation_feedback
-    completion = client.chat.completions.create(
+    completion = record_ai_completion(
+        lambda: client.chat.completions.create(
+            model=config.model,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "developer", "content": skill_prompt},
+                {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+            ],
+        ),
+        feature=AI_FEATURE_ORDER_IMPORT_PREPROCESS,
+        provider=config.provider,
         model=config.model,
-        response_format={"type": "json_object"},
-        messages=[
-            {"role": "developer", "content": skill_prompt},
-            {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
-        ],
+        operation_id=resolved_operation_id,
+        attempt=attempt,
+        request_ref_type=request_ref_type,
+        request_ref_id=request_ref_id,
+        input_summary=f"platform={platform}, sheets={len(workbook_preview)}",
+        metadata_json={"has_validation_feedback": bool(validation_feedback)},
     )
     content = completion.choices[0].message.content if completion.choices else None
     if not content:
@@ -101,6 +123,38 @@ def get_ai_preprocess_decision(
         detail_message=str(payload.get("detail_message") or ""),
         sheets=sheets,
     )
+
+
+def get_ai_preprocess_decision(
+    platform: str,
+    workbook_preview: dict[str, Any],
+    runtime_config: AIImportRuntimeConfig | None = None,
+    validation_feedback: dict[str, Any] | None = None,
+    operation_id: str | None = None,
+    attempt: int = 1,
+    request_ref_type: str | None = None,
+    request_ref_id: str | int | None = None,
+) -> AIPreprocessDecision:
+    resolved_operation_id = operation_id or create_ai_operation_id()
+    try:
+        return get_ai_preprocess_decision_raw(
+            platform,
+            workbook_preview,
+            runtime_config,
+            validation_feedback,
+            resolved_operation_id,
+            attempt,
+            request_ref_type,
+            request_ref_id,
+        )
+    except Exception as exc:
+        update_ai_usage_acceptance(
+            resolved_operation_id,
+            attempt=attempt,
+            is_accepted=False,
+            output_summary=f"系统未采用 AI 返回：{exc}",
+        )
+        raise
 
 
 def build_workbook_preview(
