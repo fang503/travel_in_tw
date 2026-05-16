@@ -161,15 +161,17 @@ def sync_emails_for_account(db: Session, account_id: int) -> int:
     return synced_count
 
 
-def scheduled_email_sync_tick(db: Session) -> None:
+def scheduled_email_sync_tick(db: Session) -> str:
+    status = "success"
     accounts = due_email_accounts(db)
     if not accounts:
-        return
+        return status
     logger.info("email_sync.tick", extra={"due_accounts": len(accounts)})
     for account in accounts:
         try:
             sync_emails_for_account(db, account.id)
         except Exception as exc:
+            status = "partial_failed"
             logger.error("email_sync.account_failed", extra={"account_id": account.id, "error": str(exc)})
     try:
         from app.services.email_event_service import process_pending_email_events
@@ -182,4 +184,6 @@ def scheduled_email_sync_tick(db: Session) -> None:
             extra={"parsed_count": parsed_count, "matched_count": matched_count},
         )
     except Exception:
+        status = "partial_failed"
         logger.exception("email_sync.tick_post_process_failed")
+    return status

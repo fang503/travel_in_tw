@@ -70,7 +70,7 @@ def get_ai_preprocess_decision_raw(
     if OpenAI is None:
         raise ValueError("未安装 openai SDK，请先安装依赖")
 
-    skill_prompt = Path(config.skill_path).read_text(encoding="utf-8")
+    skill_prompt = resolve_skill_path(config.skill_path).read_text(encoding="utf-8")
     client = OpenAI(
         api_key=config.api_key,
         base_url=base_url if provider != "openai" or config.base_url else None,
@@ -123,6 +123,31 @@ def get_ai_preprocess_decision_raw(
         detail_message=str(payload.get("detail_message") or ""),
         sheets=sheets,
     )
+
+
+def resolve_skill_path(skill_path: str) -> Path:
+    path = Path(skill_path)
+    if path.exists():
+        return path
+
+    backend_root = Path(__file__).resolve().parents[2]
+    candidates: list[Path] = []
+    path_parts = path.parts
+    for index in range(len(path_parts) - 1, -1, -1):
+        if path_parts[index].lower() == "backend":
+            candidates.append(backend_root / Path(*path_parts[index + 1 :]))
+            candidates.append(backend_root.parent / Path(*path_parts[index:]))
+    if not path.is_absolute():
+        candidates.extend(
+            [
+                backend_root / path,
+                backend_root.parent / path,
+            ]
+        )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return path
 
 
 def get_ai_preprocess_decision(

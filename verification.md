@@ -1,5 +1,17 @@
 # Verification
 
+## 2026-05-14 日志观测性修复
+
+- 执行者：Codex
+- 范围：后端日志 request_id 关联、后台任务 job_run_id、Prometheus 指标端点、日志配置文档、观测性回归测试。
+
+| 验证项 | 命令 | 结果 |
+| --- | --- | --- |
+| 定向观测性测试 | `python -m pytest tests/test_sync_flow.py -k "request_id_header_is_returned or upload_failure_returns_request_id_and_writes_runtime_log or metrics_endpoint_exposes_http_observability or scheduler_tick_logs_job_run_id" -q` | 通过，4 passed |
+| 后端全量测试 | `python -m pytest -q` | 通过，64 passed |
+
+说明：测试过程中存在既有 `datetime.utcnow()` DeprecationWarning，不影响本次日志观测性修复。`python -m pip install -e .[dev]` 暴露的 setuptools flat-layout 包发现问题已在 `backend/pyproject.toml` 中修复；当前 Python 3.14 环境安装 `openai>=1.99.0,<2.0.0` 仍可能受包索引和版本兼容性影响。
+
 - 日期：2026-04-18
 - 执行者：Codex
 

@@ -10,6 +10,7 @@ from uuid import uuid4
 from app.core.config import settings
 
 REQUEST_ID_CTX: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
+JOB_RUN_ID_CTX: contextvars.ContextVar[str] = contextvars.ContextVar("job_run_id", default="-")
 _LOGGING_CONFIGURED = False
 
 STANDARD_LOG_RECORD_FIELDS = {
@@ -35,13 +36,17 @@ STANDARD_LOG_RECORD_FIELDS = {
     "stack_info",
     "thread",
     "threadName",
+    "job_run_id",
     "request_id",
 }
 
 
 class RequestContextFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        record.request_id = get_request_id()
+        if not hasattr(record, "request_id"):
+            record.request_id = get_request_id()
+        if not hasattr(record, "job_run_id"):
+            record.job_run_id = get_job_run_id()
         return True
 
 
@@ -53,6 +58,7 @@ class JsonLogFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
             "request_id": getattr(record, "request_id", "-"),
+            "job_run_id": getattr(record, "job_run_id", "-"),
             "service": settings.app_name,
             "environment": settings.environment,
         }
@@ -91,12 +97,24 @@ def get_request_id() -> str:
     return REQUEST_ID_CTX.get()
 
 
+def get_job_run_id() -> str:
+    return JOB_RUN_ID_CTX.get()
+
+
 def bind_request_id(request_id: str) -> contextvars.Token[str]:
     return REQUEST_ID_CTX.set(request_id)
 
 
+def bind_job_run_id(job_run_id: str) -> contextvars.Token[str]:
+    return JOB_RUN_ID_CTX.set(job_run_id)
+
+
 def reset_request_id(token: contextvars.Token[str]) -> None:
     REQUEST_ID_CTX.reset(token)
+
+
+def reset_job_run_id(token: contextvars.Token[str]) -> None:
+    JOB_RUN_ID_CTX.reset(token)
 
 
 def get_logger(name: str) -> logging.Logger:
@@ -127,7 +145,7 @@ def setup_logging(*, force: bool = False) -> None:
             "formatters": {
                 "text": {
                     "()": formatter_class,
-                    "format": "%(asctime)s %(levelname)s [%(name)s] [request_id=%(request_id)s] %(message)s",
+                    "format": "%(asctime)s %(levelname)s [%(name)s] [request_id=%(request_id)s] [job_run_id=%(job_run_id)s] %(message)s",
                     "datefmt": "%Y-%m-%d %H:%M:%S",
                 },
                 "json": {

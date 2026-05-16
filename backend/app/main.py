@@ -1,14 +1,14 @@
 from contextlib import asynccontextmanager
-from time import perf_counter
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from app.api.routes import router
 from app.core.config import settings
 from app.core.logging import bind_request_id, generate_request_id, get_logger, reset_request_id, setup_logging
+from app.core.metrics import now_seconds, observe_http_request, render_metrics
 from app.db.base import Base
 from app.db.schema import ensure_compatible_schema
 from app.db.session import SessionLocal, engine
@@ -17,6 +17,11 @@ from app.services.sync_service import bootstrap_defaults
 
 setup_logging()
 logger = get_logger(__name__)
+
+
+def get_observable_path(request: Request) -> str:
+    route = request.scope.get("route")
+    return getattr(route, "path", request.url.path)
 
 
 @asynccontextmanager
@@ -52,8 +57,9 @@ async def request_logging_middleware(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID") or generate_request_id()
     request.state.request_id = request_id
     token = bind_request_id(request_id)
-    started_at = perf_counter()
+    started_at = now_seconds()
     response = None
+    status_code = 500
     logger.info(
         "request.started",
         extra={
@@ -65,18 +71,33 @@ async def request_logging_middleware(request: Request, call_next):
     try:
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        status_code = response.status_code
         return response
+    except Exception:
+        logger.exception(
+            "request.failed",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+            },
+        )
+        raise
     finally:
-        duration_ms = round((perf_counter() - started_at) * 1000, 2)
+        duration_seconds = now_seconds() - started_at
+        duration_ms = round(duration_seconds * 1000, 2)
         logger.info(
             "request.completed",
             extra={
+                "request_id": request_id,
                 "method": request.method,
                 "path": request.url.path,
-                "status_code": response.status_code if response is not None else 500,
+                "route": get_observable_path(request),
+                "status_code": status_code,
                 "duration_ms": duration_ms,
             },
         )
+        observe_http_request(request.method, get_observable_path(request), status_code, duration_seconds)
         reset_request_id(token)
 
 
@@ -86,6 +107,7 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
     logger.warning(
         "http_exception",
         extra={
+            "request_id": request_id,
             "method": request.method,
             "path": request.url.path,
             "status_code": exc.status_code,
@@ -103,6 +125,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     logger.warning(
         "request_validation_failed",
         extra={
+            "request_id": request_id,
             "method": request.method,
             "path": request.url.path,
             "errors": exc.errors(),
@@ -121,6 +144,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     logger.exception(
         "unhandled_exception",
         extra={
+            "request_id": request_id,
             "method": request.method,
             "path": request.url.path,
             "exception_type": exc.__class__.__name__,
@@ -136,3 +160,9 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    content, media_type = render_metrics()
+    return Response(content=content, media_type=media_type)

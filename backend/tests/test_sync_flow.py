@@ -1395,15 +1395,48 @@ def test_scheduled_email_tick_parses_matches_and_applies_common_order_change(
         db.commit()
 
         monkeypatch.setattr(email_sync_service, "sync_emails_for_account", lambda *_args, **_kwargs: 0)
-        email_sync_service.scheduled_email_sync_tick(db)
+        tick_status = email_sync_service.scheduled_email_sync_tick(db)
 
         order = db.query(Order).filter(Order.platform_order_id == "26KKTEST001").first()
+        assert tick_status == "success"
         assert order is not None
         assert order.travel_date.isoformat() == "2026-05-03"
         assert order.status == "rescheduled"
         assert order.pax == 4
         assert order.flight_number == "BR123"
         assert order.remarks == "客人已確認"
+
+
+def test_scheduled_email_tick_returns_partial_failed_when_account_sync_fails(monkeypatch) -> None:
+    from app.db import session as db_session
+    from app.models.email_account import EmailAccount
+    from app.services import email_sync_service
+
+    with db_session.SessionLocal() as db:
+        account = EmailAccount(
+            email_address="ops@example.com",
+            display_name="Ops",
+            provider="custom",
+            imap_host="imap.example.com",
+            imap_port=993,
+            imap_username="ops@example.com",
+            imap_password_encrypted="placeholder",
+            smtp_host="smtp.example.com",
+            smtp_port=587,
+            smtp_username="ops@example.com",
+            smtp_password_encrypted="placeholder",
+            sync_enabled=True,
+            sync_interval_minutes=30,
+        )
+        db.add(account)
+        db.commit()
+
+        def raise_sync_failure(*args, **kwargs):
+            raise RuntimeError("simulated email sync failure")
+
+        monkeypatch.setattr(email_sync_service, "sync_emails_for_account", raise_sync_failure)
+
+        assert email_sync_service.scheduled_email_sync_tick(db) == "partial_failed"
 
 
 def test_order_timeline_unifies_order_changes_email_events_and_fulfillment(
@@ -3000,8 +3033,78 @@ def test_upload_failure_returns_request_id_and_writes_runtime_log(
     assert response.headers["X-Request-ID"]
     assert response.json()["request_id"] == response.headers["X-Request-ID"]
     assert "upload.failed" in caplog.text
+    assert "request.failed" in caplog.text
     assert "unhandled_exception" in caplog.text
+    assert any(
+        record.getMessage() in {"request.failed", "unhandled_exception"}
+        and getattr(record, "request_id", None) == response.headers["X-Request-ID"]
+        for record in caplog.records
+    )
     shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_metrics_endpoint_exposes_http_observability(client: TestClient) -> None:
+    health_response = client.get("/health")
+    assert health_response.status_code == 200
+
+    metrics_response = client.get("/metrics")
+    assert metrics_response.status_code == 200
+    assert "text/plain" in metrics_response.headers["content-type"]
+    assert "travel_order_http_requests_total" in metrics_response.text
+    assert 'path="/health"' in metrics_response.text
+    assert "travel_order_http_request_duration_seconds_bucket" in metrics_response.text
+
+
+def test_scheduler_tick_logs_job_run_id(isolated_database: None, caplog) -> None:
+    from app.services import scheduler
+
+    with caplog.at_level(logging.INFO):
+        scheduler.scheduled_sync_tick()
+
+    assert "scheduler.tick.started" in caplog.text
+    assert "scheduler.tick.completed" in caplog.text
+    assert any(
+        getattr(record, "job_run_id", "").startswith("scheduled_sync_tick-")
+        for record in caplog.records
+        if record.getMessage().startswith("scheduler.tick")
+    )
+
+
+def test_scheduler_tick_records_failed_status_when_tick_crashes(monkeypatch) -> None:
+    from app.services import scheduler
+
+    recorded: list[tuple[str, str]] = []
+
+    def raise_due_accounts(*args, **kwargs):
+        raise RuntimeError("simulated scheduler failure")
+
+    monkeypatch.setattr(scheduler, "due_accounts", raise_due_accounts)
+    monkeypatch.setattr(scheduler, "record_scheduler_job", lambda job_name, status: recorded.append((job_name, status)))
+
+    try:
+        scheduler.scheduled_sync_tick()
+    except RuntimeError:
+        pass
+
+    assert recorded == [("scheduled_sync_tick", "failed")]
+
+
+def test_scheduler_email_tick_records_partial_failed_status(monkeypatch) -> None:
+    from app.core.config import settings
+    from app.services import email_sync_service, scheduler
+
+    recorded: list[tuple[str, str]] = []
+    original_key = settings.email_encryption_key
+    settings.email_encryption_key = "test-key"
+    monkeypatch.setattr(email_sync_service, "scheduled_email_sync_tick", lambda *_args, **_kwargs: "partial_failed")
+    monkeypatch.setattr(scheduler, "record_scheduler_job", lambda job_name, status: recorded.append((job_name, status)))
+
+    try:
+        scheduler.scheduled_email_sync_tick()
+    finally:
+        settings.email_encryption_key = original_key
+
+    assert recorded == [("scheduled_email_sync_tick", "partial_failed")]
 
 
 def test_kkday_sync_persists_p0_order_fields_and_default_traveler(
